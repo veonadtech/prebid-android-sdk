@@ -22,6 +22,7 @@ import org.prebid.mobile.PrebidMobile
 import org.prebid.mobile.TargetingParams
 import org.prebid.mobile.api.data.InitializationStatus
 import org.prebid.veondemo.utils.Settings
+//import com.yandex.mobile.ads.common.YandexAds
 
 class Demo : Application() {
 
@@ -34,6 +35,8 @@ class Demo : Application() {
         initTestPrebidSDK()
         TargetingParams.setSubjectToGDPR(true)
         Settings.init(this)
+
+      //  YandexAds.enableLogging(true)
     }
 
     private fun initTestPrebidSDK() {
