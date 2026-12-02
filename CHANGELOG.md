@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 0.5.5.1
+## Changed
+* Downgrade Kotlin version to 2.1.20
+
 # 0.5.5
 ## Changed
 * Added support for the interstitial ad format in rewarded mode
