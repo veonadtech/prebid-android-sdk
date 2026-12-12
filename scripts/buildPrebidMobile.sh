@@ -80,6 +80,7 @@ cd $LIBDIR
 modules=(
   "PrebidMobile"
   "PrebidMobile-core"
+  "PrebidMobile-yandex"
   "PrebidMobile-gamEventHandlers"
 #  "PrebidMobile-admobAdapters"
 #  "PrebidMobile-maxAdapters"
@@ -89,6 +90,7 @@ modules=(
 projectPaths=(
   "$BASEDIR/PrebidMobile"
   "$BASEDIR/PrebidMobile/PrebidMobile-core"
+  "$BASEDIR/PrebidMobile/PrebidMobile-yandex"
   "$BASEDIR/PrebidMobile/PrebidMobile-gamEventHandlers"
 #  "$BASEDIR/PrebidMobile/PrebidMobile-admobAdapters"
 #  "$BASEDIR/PrebidMobile/PrebidMobile-maxAdapters"

@@ -1,6 +1,8 @@
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
+def demoYandexEnabled = (findProperty('demoYandexEnabled') ?: 'true').toString().toBoolean()
+
 android {
     namespace "org.prebid.mobile.prebidveonnextgendemo"
     setCompileSdkVersion(34)
@@ -24,11 +26,16 @@ android {
     buildFeatures {
         dataBinding true
     }
+    sourceSets.main.java.srcDir(demoYandexEnabled ? 'src/yandex/java' : 'src/noYandex/java')
 }
 
 dependencies {
     implementation project(':PrebidMobile')
     implementation project(':PrebidMobile-nextGenEventHandlers')
+    if (demoYandexEnabled) {
+        implementation project(':PrebidMobile-yandex')
+        implementation "com.yandex.android:mobileads:$demoYandexMobileAdsVersion"
+    }
 
 //    implementation 'com.github.veonadtech.prebid-android-sdk:mobile:0.3.0-test5'
 //    implementation 'com.github.veonadtech.prebid-android-sdk:core:0.3.0-test5'
@@ -51,9 +58,6 @@ dependencies {
 
     // Advertisement
     implementation libs.google.next.gen.sdk
-
-    // Yandex Mobile Ads SDK (the Yandex racer in multiloadernextgen)
-    implementation libs.mobileads
 
     // Image Downloader
     implementation libs.glide

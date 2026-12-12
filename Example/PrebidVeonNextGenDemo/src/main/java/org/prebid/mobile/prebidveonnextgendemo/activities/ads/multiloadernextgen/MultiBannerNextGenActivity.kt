@@ -3,9 +3,9 @@ package org.prebid.mobile.prebidveonnextgendemo.activities.ads.multiloadernextge
 import android.os.Bundle
 import android.util.Log
 import android.view.View
-import com.yandex.mobile.ads.common.ImpressionData
 import org.prebid.mobile.AdSize
 import org.prebid.mobile.api.data.SdkType
+import org.prebid.mobile.api.data.AdImpression
 import org.prebid.mobile.api.multiloadernextgen.MultiBannerLoaderNextGenGam
 import org.prebid.mobile.api.multiloadernextgen.listeners.MultiBannerViewListenerNextGen
 import org.prebid.mobile.api.rendering.BannerView
@@ -54,7 +54,7 @@ class MultiBannerNextGenActivity : BaseAdActivity() {
             }
 
             override fun onAdClicked(bannerView: BannerView?, sdk: SdkType) = events.clicked(true)
-            override fun onImpression(impressionData: ImpressionData?, sdk: SdkType) {}
+            override fun onImpression(impressionData: AdImpression?, sdk: SdkType) {}
             override fun onAdClosed(bannerView: BannerView?, sdk: SdkType) = events.closed(true)
             override fun onAdDisplayed(bannerView: BannerView?, sdk: SdkType) = events.displayed(true)
             override fun onAdOpened(sdk: SdkType) {}

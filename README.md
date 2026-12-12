@@ -7,6 +7,21 @@ Visit the [Prebid documentation](https://docs.prebid.org/prebid-mobile/pbm-api/a
 
 ## Use Maven?
 
+### Optional Yandex Mobile Ads
+
+To use Yandex in a multi-ad loader, add the `yandex` artifact from the same SDK release as `core`, and choose the Yandex Mobile Ads version in the application:
+
+```gradle
+implementation 'com.github.veonadtech.prebid-android-sdk:yandex:<sdk-tag>'
+implementation 'com.yandex.android:mobileads:8.6.0' // Example; app controls this version.
+```
+
+Call `PrebidYandex.register()` during application startup, before creating a multi-ad loader. The adapter is compiled against Yandex Mobile Ads 8.6.0; test other runtime versions with the application before shipping. To run without Yandex, omit the adapter and Mobile Ads dependencies and the registration call. `core` will log a warning if `YANDEX` remains in `priorityOrderSDK`.
+
+In the demos, set `demoYandexMobileAdsVersion` in `gradle.properties` to change the app's Yandex SDK version. Use `-PdemoYandexEnabled=false` to build both demos without the Yandex adapter and Mobile Ads SDK.
+
+When upgrading from older SDK releases, update `onImpression` overrides to accept `AdImpression?`; use `rawData` for the original Yandex impression payload.
+
 Easily include the Prebid Mobile SDK using Maven. Simply add this line to your gradle dependencies:
 
 ```

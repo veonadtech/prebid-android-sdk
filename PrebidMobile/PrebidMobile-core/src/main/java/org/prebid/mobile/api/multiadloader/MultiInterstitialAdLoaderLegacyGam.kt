@@ -6,19 +6,14 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.admanager.AdManagerAdRequest
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAd
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAdLoadCallback
-import com.yandex.mobile.ads.common.AdError
-import com.yandex.mobile.ads.common.AdRequest
-import com.yandex.mobile.ads.common.AdRequestError
-import com.yandex.mobile.ads.common.ImpressionData
-import com.yandex.mobile.ads.interstitial.InterstitialAd
-import com.yandex.mobile.ads.interstitial.InterstitialAdEventListener
-import com.yandex.mobile.ads.interstitial.InterstitialAdLoadListener
-import com.yandex.mobile.ads.interstitial.InterstitialAdLoader
 import org.prebid.mobile.LogUtil
 import org.prebid.mobile.PrebidMobile
 import org.prebid.mobile.api.data.AdFormat
 import org.prebid.mobile.api.data.AdUnitFormat
 import org.prebid.mobile.api.data.SdkType
+import org.prebid.mobile.api.data.AdImpression
+import org.prebid.mobile.api.multiadloader.OptionalAdEvents
+import org.prebid.mobile.api.multiadloader.YandexAdapterRegistry
 import org.prebid.mobile.api.exceptions.AdException
 import org.prebid.mobile.api.multiadloader.listeners.MultiInterstitialAdListener
 import org.prebid.mobile.api.rendering.InterstitialAdUnit
@@ -49,16 +44,31 @@ class MultiInterstitialAdLoaderLegacyGam(
     private var selectedSDK: SdkType? = null
     private var listener: MultiInterstitialAdListener? = null
     private val sdkStates = mutableMapOf<SdkType, SdkState>()
-    private val priorityOrder = SdkConfigHolder.priorityOrderSDK.toMutableList()
 
-    private val adLoaders = mapOf(
-        SdkType.PREBID to PrebidAdLoader(),
-        SdkType.GAM to GamAdLoader(),
-        SdkType.YANDEX to YandexAdLoader()
-    )
+    private val yandexAdapter = YandexAdapterRegistry.createInterstitial(context, yandexAdUnitId, object : OptionalAdEvents {
+        override fun onLoaded(view: android.view.View?) = handleAdLoaded(SdkType.YANDEX)
+        override fun onFailed(message: String?) = handleAdFailed(message, SdkType.YANDEX)
+        override fun onClicked() { listener?.onAdClicked(SdkType.YANDEX) }
+        override fun onImpression(impression: AdImpression?) { listener?.onImpression(impression, SdkType.YANDEX) }
+        override fun onDisplayed() { listener?.onAdDisplayed(SdkType.YANDEX) }
+        override fun onClosed() { listener?.onAdClosed(SdkType.YANDEX) }
+        override fun onFailedToShow(message: String?) { listener?.onAdFailedToShow(message, SdkType.YANDEX) }
+    })
+
+    private val priorityOrder = YandexAdapterRegistry.activePriorityOrder(SdkConfigHolder.priorityOrderSDK, yandexAdapter != null).toMutableList()
+
+    private val adLoaders = buildMap<SdkType, AdLoader> {
+        put(SdkType.PREBID, PrebidAdLoader())
+        put(SdkType.GAM, GamAdLoader())
+        if (yandexAdapter != null) put(SdkType.YANDEX, object : AdLoader {
+            override fun load() = yandexAdapter.load()
+            override fun destroy() = yandexAdapter.destroy()
+            override fun show() = yandexAdapter.show()
+        })
+    }
 
     init {
-        SdkType.values().forEach { sdk ->
+        adLoaders.keys.forEach { sdk ->
             sdkStates[sdk] = SdkState.NOT_STARTED
         }
     }
@@ -74,7 +84,7 @@ class MultiInterstitialAdLoaderLegacyGam(
         sdkStates.keys.forEach { sdk ->
             sdkStates[sdk] = SdkState.NOT_STARTED
         }
-        priorityOrder.addAll(SdkConfigHolder.priorityOrderSDK)
+        priorityOrder.addAll(YandexAdapterRegistry.activePriorityOrder(SdkConfigHolder.priorityOrderSDK, yandexAdapter != null))
 
         val order = priorityOrder.toList()
         order.forEach { sdk ->
@@ -259,103 +269,7 @@ class MultiInterstitialAdLoaderLegacyGam(
         }
     }
 
-    private inner class YandexAdLoader : AdLoader {
-        private var interstitialAd: InterstitialAd? = null
-        private var interstitialAdLoader: InterstitialAdLoader? = null
 
-        override fun load() {
-            if (yandexAdUnitId.isNullOrEmpty()) {
-                handleAdFailed("Yandex AdUnitId is empty", SdkType.YANDEX)
-                return
-            }
-
-            interstitialAdLoader = InterstitialAdLoader(context)
-            val adRequest = AdRequest.Builder(yandexAdUnitId).build()
-
-            SdkLogUtil.info("Yandex Ad requested", SdkAdStatus.REQUESTED, AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX)
-            interstitialAdLoader?.loadAd(adRequest, createLoadListener())
-        }
-
-        private fun createLoadListener(): InterstitialAdLoadListener =
-            object : InterstitialAdLoadListener {
-                override fun onAdLoaded(ad: InterstitialAd) {
-                    SdkLogUtil.info("Yandex Ad loaded", SdkAdStatus.LOADED, AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX)
-                    interstitialAd = ad
-                    handleAdLoaded(SdkType.YANDEX)
-                }
-
-                override fun onAdFailedToLoad(adRequestError: AdRequestError) {
-                    SdkLogUtil.info(
-                        "Yandex Ad failed to load: ${adRequestError.description}", SdkAdStatus.FAILED,
-                        AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX
-                    )
-                    handleAdFailed(adRequestError.description, SdkType.YANDEX)
-                }
-            }
-
-        private fun createAdEventListener(): InterstitialAdEventListener =
-            object : InterstitialAdEventListener {
-                override fun onAdShown() {
-                    listener?.onAdDisplayed(SdkType.YANDEX) ?: Unit
-                    SdkLogUtil.info(
-                        "Yandex Ad shown", SdkAdStatus.DISPLAYED,
-                        AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX
-                    )
-                }
-
-                override fun onAdFailedToShow(adError: AdError) {
-                    listener?.onAdFailedToShow(adError.description, SdkType.YANDEX) ?: Unit
-                    SdkLogUtil.info(
-                        "Yandex Ad failed to show: ${adError.description}", SdkAdStatus.FAILED,
-                        AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX
-                    )
-                    // Clean resources after Ad dismissed
-                    interstitialAd?.setAdEventListener(null)
-                    interstitialAd = null
-                }
-
-                override fun onAdDismissed() {
-                    listener?.onAdClosed(SdkType.YANDEX) ?: Unit
-                    SdkLogUtil.info(
-                        "Yandex Ad closed", SdkAdStatus.CLOSED,
-                        AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX
-                    )
-                    // Clean resources after Ad dismissed
-                    interstitialAd?.setAdEventListener(null)
-                    interstitialAd = null
-                }
-
-                override fun onAdClicked() {
-                    listener?.onAdClicked(SdkType.YANDEX) ?: Unit
-                    SdkLogUtil.info(
-                        "Yandex Ad clicked", SdkAdStatus.CLICKED,
-                        AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX
-                    )
-                }
-
-                override fun onAdImpression(impressionData: ImpressionData?) {
-                    listener?.onImpression(impressionData, SdkType.YANDEX) ?: Unit
-                    SdkLogUtil.info(
-                        "Yandex Ad impression", SdkAdStatus.IMPRESSION,
-                        AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX
-                    )
-                }
-            }
-
-        override fun show() {
-            interstitialAd?.apply {
-                setAdEventListener(createAdEventListener())
-                show(context as Activity)
-            }
-        }
-
-        override fun destroy() {
-            interstitialAd?.setAdEventListener(null)
-            interstitialAd = null
-            interstitialAdLoader = null
-            LogUtil.debug(TAG, "Ad destroyed: ${SdkType.YANDEX}")
-        }
-    }
 
     private interface AdLoader {
         fun load()

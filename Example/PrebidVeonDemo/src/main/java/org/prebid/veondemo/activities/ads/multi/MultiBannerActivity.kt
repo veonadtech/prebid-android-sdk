@@ -4,8 +4,8 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.Toast
-import com.yandex.mobile.ads.common.ImpressionData
 import org.prebid.mobile.AdSize
+import org.prebid.mobile.api.data.AdImpression
 import org.prebid.mobile.api.data.SdkType
 import org.prebid.mobile.api.multiadloader.MultiBannerLoaderLegacyGam
 import org.prebid.mobile.api.multiadloader.listeners.MultiBannerViewListener
@@ -51,7 +51,7 @@ class MultiBannerActivity : BaseAdActivity() {
             }
 
             override fun onAdClicked(bannerView: BannerView?, sdk: SdkType) = showToast("Ad clicked (${sdk.name})")
-            override fun onImpression(impressionData: ImpressionData?, sdk: SdkType) = showToast("Impression tracked (${sdk.name})")
+            override fun onImpression(impressionData: AdImpression?, sdk: SdkType) = showToast("Impression tracked (${sdk.name})")
             override fun onAdClosed(bannerView: BannerView?, sdk: SdkType) = showToast("Ad closed (${sdk.name})")
             override fun onAdDisplayed(bannerView: BannerView?, sdk: SdkType) = showToast("Ad displayed (${sdk.name})")
             override fun onAdOpened(sdk: SdkType) = showToast("Ad opened (${sdk.name})")

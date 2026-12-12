@@ -1,0 +1,43 @@
+apply from: '../android.gradle'
+apply from: '../publisher.gradle'
+apply from: '../tests.gradle'
+
+android {
+    namespace 'org.prebid.mobile.yandex'
+
+    publishing {
+        singleVariant('release')
+    }
+}
+
+dependencies {
+    api project(':PrebidMobile')
+    compileOnly libs.mobileads
+    testImplementation libs.mobileads
+
+    testImplementation libs.google.play.services.ads
+
+    // Next-Gen GMA overlaps legacy play-services-ads classes, so consumers opt in themselves.
+    testImplementation libs.google.next.gen.sdk
+}
+
+// Put Next-Gen GMA after legacy GMA on the shared unit-test classpath.
+tasks.withType(Test).configureEach {
+    doFirst {
+        classpath = classpath.filter { !it.path.contains('ads-mobile-sdk') } +
+                classpath.filter { it.path.contains('ads-mobile-sdk') }
+    }
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                from components.release
+                groupId = 'org.prebid.mobile'
+                artifactId = 'yandex'
+                version = rootProject.prebidSdkVersionName
+            }
+        }
+    }
+}

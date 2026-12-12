@@ -63,6 +63,7 @@ class MultiInterstitialAdLoaderLegacyGamTest {
 
     @Before
     fun setUp() {
+        org.prebid.mobile.yandex.PrebidYandex.register()
         activity = Robolectric.buildActivity(Activity::class.java).create().get()
         listener = Mockito.mock(MultiInterstitialAdListener::class.java)
 
@@ -102,6 +103,7 @@ class MultiInterstitialAdLoaderLegacyGamTest {
 
     @After
     fun tearDown() {
+        org.prebid.mobile.api.multiadloader.YandexAdapterRegistry.unregister()
         if (::yandexLoaderMC.isInitialized) yandexLoaderMC.close()
         if (::prebidUnitMC.isInitialized) prebidUnitMC.close()
         if (::gamInterstitialMS.isInitialized) gamInterstitialMS.close()
@@ -604,7 +606,7 @@ class MultiInterstitialAdLoaderLegacyGamTest {
         verify(listener).onAdClicked(SdkType.YANDEX)
         verify(listener).onAdClosed(SdkType.YANDEX)
         verify(listener).onAdFailedToShow("show err", SdkType.YANDEX)
-        verify(listener).onImpression(impressionData, SdkType.YANDEX)
+        verify(listener).onImpression(org.prebid.mobile.api.data.AdImpression(SdkType.YANDEX, impressionData.rawData), SdkType.YANDEX)
     }
 
     // endregion

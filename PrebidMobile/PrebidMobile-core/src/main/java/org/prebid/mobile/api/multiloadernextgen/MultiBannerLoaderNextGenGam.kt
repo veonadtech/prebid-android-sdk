@@ -8,17 +8,14 @@ import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdEventCallback
 import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest
 import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
 import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
-import com.yandex.mobile.ads.banner.BannerAdEventListener
-import com.yandex.mobile.ads.banner.BannerAdSize
-import com.yandex.mobile.ads.banner.BannerAdView
-import com.yandex.mobile.ads.common.AdRequest
-import com.yandex.mobile.ads.common.AdRequestError
-import com.yandex.mobile.ads.common.ImpressionData
 import org.prebid.mobile.AdSize
 import org.prebid.mobile.LogUtil
 import org.prebid.mobile.PrebidMobile
 import org.prebid.mobile.api.data.AdFormat
 import org.prebid.mobile.api.data.SdkType
+import org.prebid.mobile.api.data.AdImpression
+import org.prebid.mobile.api.multiadloader.OptionalAdEvents
+import org.prebid.mobile.api.multiadloader.YandexAdapterRegistry
 import org.prebid.mobile.api.exceptions.AdException
 import org.prebid.mobile.api.rendering.BannerView
 import org.prebid.mobile.api.rendering.listeners.BannerViewListener
@@ -37,26 +34,36 @@ open class MultiBannerLoaderNextGenGam(
     private val autoRefreshDelay: Int = 30
 ) {
 
-    protected open fun yandexFixedBannerSize(context: Context, size: AdSize): BannerAdSize =
-        BannerAdSize.fixed(context, size.width, size.height)
-
     companion object {
         private val TAG = MultiBannerLoaderNextGenGam::class.java.simpleName
     }
 
     private var selectedSDK: SdkType? = null
     private var listener: MultiBannerViewListenerNextGen? = null
-    private val priorityOrder: MutableList<SdkType> = SdkConfigHolder.priorityOrderSDK.toMutableList()
 
     /** Views of SDKs that have already loaded, kept so a lower-priority SDK can still be selected
      *  if a higher-priority one fails after it had already loaded. */
     private val loadedViews = mutableMapOf<SdkType, View>()
 
-    private val adLoaders = mapOf(
-        SdkType.GAM to GamAdLoader(),
-        SdkType.YANDEX to YandexAdLoader(),
-        SdkType.PREBID to PrebidAdLoader()
-    )
+    private val yandexAdapter = YandexAdapterRegistry.createBanner(context, adSize, yandexAdUnitId, object : OptionalAdEvents {
+        override fun onLoaded(view: View?) {
+            if (view != null) handleAdLoaded(SdkType.YANDEX, view) else handleAdFailed(null, "Yandex view is null", SdkType.YANDEX)
+        }
+        override fun onFailed(message: String?) = handleAdFailed(null, message, SdkType.YANDEX)
+        override fun onClicked() { listener?.onAdClicked(null, SdkType.YANDEX) }
+        override fun onImpression(impression: AdImpression?) { listener?.onImpression(impression, SdkType.YANDEX) }
+    })
+
+    private val priorityOrder: MutableList<SdkType> = YandexAdapterRegistry.activePriorityOrder(SdkConfigHolder.priorityOrderSDK, yandexAdapter != null).toMutableList()
+
+    private val adLoaders = buildMap<SdkType, AdLoader> {
+        put(SdkType.GAM, GamAdLoader())
+        put(SdkType.PREBID, PrebidAdLoader())
+        if (yandexAdapter != null) put(SdkType.YANDEX, object : AdLoader {
+            override fun load() = yandexAdapter.load()
+            override fun destroy() = yandexAdapter.destroy()
+        })
+    }
 
     fun setListener(listener: MultiBannerViewListenerNextGen) {
         this.listener = listener
@@ -65,7 +72,7 @@ open class MultiBannerLoaderNextGenGam(
     fun loadAd() {
         destroy()
         selectedSDK = null
-        priorityOrder.addAll(SdkConfigHolder.priorityOrderSDK)
+        priorityOrder.addAll(YandexAdapterRegistry.activePriorityOrder(SdkConfigHolder.priorityOrderSDK, yandexAdapter != null))
 
         val order = priorityOrder.toList()
         order.forEach { sdk ->
@@ -241,75 +248,7 @@ open class MultiBannerLoaderNextGenGam(
         }
     }
 
-    private inner class YandexAdLoader : AdLoader {
-        private var banner: BannerAdView? = null
-        private var isAdLoaded = false
 
-        override fun load() {
-            if (yandexAdUnitId.isNullOrEmpty()) {
-                handleAdFailed(null, "Yandex AdUnitId is empty", SdkType.YANDEX)
-                return
-            }
-
-            val size = adSize ?: run {
-                handleAdFailed(null, "Yandex adSize is null", SdkType.YANDEX)
-                return
-            }
-
-            isAdLoaded = false
-            val view = BannerAdView(context)
-            banner = view
-            view.apply {
-                setAdSize(BannerAdSize.fixed(context, size.width, size.height))
-                setBannerAdEventListener(createBannerAdEventListener(view))
-
-                SdkLogUtil.info("Yandex Ad requested", SdkAdStatus.REQUESTED, AdFormat.BANNER, yandexAdUnitId, SdkType.YANDEX)
-                loadAd(AdRequest.Builder(yandexAdUnitId).build())
-            }
-        }
-
-        private fun createBannerAdEventListener(view: BannerAdView): BannerAdEventListener =
-            object : BannerAdEventListener {
-                override fun onAdLoaded() {
-                    if (!isAdLoaded) {
-                        isAdLoaded = true
-                        SdkLogUtil.info("Yandex Ad loaded", SdkAdStatus.LOADED, AdFormat.BANNER, yandexAdUnitId, SdkType.YANDEX)
-                        handleAdLoaded(SdkType.YANDEX, view)
-                    }
-                }
-
-                override fun onAdFailedToLoad(error: AdRequestError) {
-                    SdkLogUtil.info(
-                        "Yandex Ad failed to load: ${error.description}", SdkAdStatus.FAILED,
-                        AdFormat.BANNER, yandexAdUnitId, SdkType.YANDEX
-                    )
-                    handleAdFailed(null, error.description, SdkType.YANDEX)
-                }
-
-                override fun onAdClicked() {
-                    listener?.onAdClicked(null, SdkType.YANDEX)
-                    SdkLogUtil.info(
-                        "Yandex Ad clicked", SdkAdStatus.CLICKED,
-                        AdFormat.BANNER, yandexAdUnitId, SdkType.YANDEX
-                    )
-                }
-
-                override fun onImpression(impressionData: ImpressionData?) {
-                    listener?.onImpression(impressionData, SdkType.YANDEX)
-                    SdkLogUtil.info(
-                        "Yandex Ad impression", SdkAdStatus.IMPRESSION,
-                        AdFormat.BANNER, yandexAdUnitId, SdkType.YANDEX
-                    )
-                }
-            }
-
-        override fun destroy() {
-            banner?.destroy()
-            banner = null
-            isAdLoaded = false
-            LogUtil.debug(TAG, "Ad destroyed: ${SdkType.YANDEX}")
-        }
-    }
 
     private interface AdLoader {
         fun load()

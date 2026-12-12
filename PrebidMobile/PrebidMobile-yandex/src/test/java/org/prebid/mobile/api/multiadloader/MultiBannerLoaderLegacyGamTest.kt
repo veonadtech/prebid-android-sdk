@@ -62,6 +62,7 @@ class MultiBannerLoaderLegacyGamTest {
 
     @Before
     fun setUp() {
+        org.prebid.mobile.yandex.PrebidYandex.register()
         activity = Robolectric.buildActivity(Activity::class.java).create().get()
         listener = Mockito.mock(MultiBannerViewListener::class.java)
 
@@ -95,6 +96,7 @@ class MultiBannerLoaderLegacyGamTest {
 
     @After
     fun tearDown() {
+        org.prebid.mobile.api.multiadloader.YandexAdapterRegistry.unregister()
         if (::bannerViewMC.isInitialized) bannerViewMC.close()
         if (::gamViewMC.isInitialized) gamViewMC.close()
         if (::yandexViewMC.isInitialized) yandexViewMC.close()
@@ -126,8 +128,6 @@ class MultiBannerLoaderLegacyGamTest {
         yandexAdUnitId: String?,
         autoRefreshDelay: Int
     ) : MultiBannerLoaderLegacyGam(context, adSize, configId, gamAdUnitId, yandexAdUnitId, autoRefreshDelay) {
-        public override fun yandexFixedBannerSize(context: Context, size: AdSize): BannerAdSize =
-            Mockito.mock(BannerAdSize::class.java)
     }
 
     private fun newLoader(
@@ -661,7 +661,7 @@ class MultiBannerLoaderLegacyGamTest {
         capturedYandexListener.get().onImpression(impressionData)
 
         verify(listener).onAdClicked(null, SdkType.YANDEX)
-        verify(listener).onImpression(impressionData, SdkType.YANDEX)
+        verify(listener).onImpression(org.prebid.mobile.api.data.AdImpression(SdkType.YANDEX, impressionData.rawData), SdkType.YANDEX)
     }
 
     // endregion

@@ -1,6 +1,6 @@
 package org.prebid.mobile.api.multiloadernextgen.listeners
 
-import com.yandex.mobile.ads.common.ImpressionData
+import org.prebid.mobile.api.data.AdImpression
 import org.prebid.mobile.api.data.SdkType
 
 interface MultiInterstitialAdListenerNextGen {
@@ -11,6 +11,6 @@ interface MultiInterstitialAdListenerNextGen {
     fun onAdFailedToShow(error: String?, sdk: SdkType?)
     fun onAdClicked(sdk: SdkType)
     fun onAdClosed(sdk: SdkType)
-    fun onImpression(impressionData: ImpressionData?, sdk: SdkType)
+    fun onImpression(impressionData: AdImpression?, sdk: SdkType)
 
 }

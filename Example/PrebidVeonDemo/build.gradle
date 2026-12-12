@@ -1,6 +1,8 @@
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 
+def demoYandexEnabled = (findProperty('demoYandexEnabled') ?: 'true').toString().toBoolean()
+
 android {
     namespace "org.prebid.veondemo"
     setCompileSdkVersion(34)
@@ -23,6 +25,7 @@ android {
     buildFeatures {
         dataBinding true
     }
+    sourceSets.main.java.srcDir(demoYandexEnabled ? 'src/yandex/java' : 'src/noYandex/java')
 //    // Fix for Exoplayer Problem
 //    packagingOptions {
 //        exclude("META-INF/*.kotlin_module")
@@ -41,6 +44,10 @@ android {
 dependencies {
    implementation project(':PrebidMobile')
    implementation project(':PrebidMobile-gamEventHandlers')
+   if (demoYandexEnabled) {
+       implementation project(':PrebidMobile-yandex')
+       implementation "com.yandex.android:mobileads:$demoYandexMobileAdsVersion"
+   }
  //  implementation project(':PrebidMobile-admobAdapters')
  //  implementation project(':PrebidMobile-maxAdapters')
 
@@ -48,6 +55,7 @@ dependencies {
 //    implementation 'com.github.veonadtech.prebid-android-sdk:core:0.5.4-yandex'
 //    implementation 'com.github.veonadtech.prebid-android-sdk:eventhandlers:0.5.4-yandex'
 //    implementation 'com.github.veonadtech.prebid-android-sdk:prebidorg:0.5.4-yandex'
+    //    implementation 'com.github.veonadtech.prebid-android-sdk:yandex:0.5.4-yandex'
 
     // Standard libraries
     implementation libs.kotlin.stdlib
@@ -61,9 +69,6 @@ dependencies {
     implementation libs.google.play.services.ads
   //  implementation libs.applovin.sdk
     implementation libs.google.play.services.ads.identifier // For Applovin Max
-
-    // Yandex Mobile Ads SDK core lib
-    implementation libs.mobileads
 
     // Image Downloader
     implementation libs.glide

@@ -53,6 +53,15 @@ import com.yandex.mobile.ads.interstitial.InterstitialAd as YandexInterstitialAd
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [23])
 class MultiInterstitialAdLoaderNextGenGamTest {
+    @Test
+    fun `Yandex is skipped when adapter is not registered`() {
+        org.prebid.mobile.api.multiadloader.YandexAdapterRegistry.unregister()
+        SdkConfigHolder.priorityOrderSDK = listOf(SdkType.YANDEX)
+        val loader = createLoader()
+        loader.loadAd()
+        assertFalse(priorityOrderOf(loader).contains(SdkType.YANDEX))
+        assertFalse(sdkStatesOf(loader).containsKey(SdkType.YANDEX))
+    }
 
     @Mock
     private lateinit var mockListener: MultiInterstitialAdListenerNextGen
@@ -77,6 +86,7 @@ class MultiInterstitialAdLoaderNextGenGamTest {
 
     @Before
     fun setUp() {
+        org.prebid.mobile.yandex.PrebidYandex.register()
         MockitoAnnotations.openMocks(this)
         context = Robolectric.buildActivity(Activity::class.java).create().get()
         interstitialConstruction = Mockito.mockConstruction(InterstitialAdUnit::class.java)
@@ -103,6 +113,7 @@ class MultiInterstitialAdLoaderNextGenGamTest {
 
     @After
     fun tearDown() {
+        org.prebid.mobile.api.multiadloader.YandexAdapterRegistry.unregister()
         yandexLoaderMC.close()
         interstitialConstruction.close()
         mockedPrebidMobile.close()
@@ -686,7 +697,7 @@ class MultiInterstitialAdLoaderNextGenGamTest {
 
         verify(mockListener).onAdDisplayed(SdkType.YANDEX)
         verify(mockListener).onAdClicked(SdkType.YANDEX)
-        verify(mockListener).onImpression(impressionData, SdkType.YANDEX)
+        verify(mockListener).onImpression(org.prebid.mobile.api.data.AdImpression(SdkType.YANDEX, impressionData.rawData), SdkType.YANDEX)
         verify(mockListener).onAdClosed(SdkType.YANDEX)
         verify(mockListener).onAdFailedToShow("show err", SdkType.YANDEX)
     }

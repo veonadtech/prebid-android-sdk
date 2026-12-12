@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## Unreleased
+### Changed
+* Yandex Mobile Ads is now optional. Applications that use it must add the matching `yandex` adapter artifact, add `com.yandex.android:mobileads` at an app-selected version, and call `PrebidYandex.register()` before creating multi-ad loaders. Without registration, Yandex is skipped and a warning is logged when it appears in the configured priority order.
+* Multi-ad impression callbacks now receive `AdImpression?` instead of Yandex `ImpressionData?`. Yandex's original JSON payload is available as `AdImpression.rawData`.
+* All SDK artifacts use the same `prebidSdkVersionName`. Keep the `yandex` adapter artifact on the same SDK tag as `core`; the application can update the Yandex Mobile Ads runtime version separately after compatibility testing. The adapter is compiled against 8.6.0.
+* Demo builds can disable Yandex with `-PdemoYandexEnabled=false` or select the app runtime version through `demoYandexMobileAdsVersion`.
+
 # 0.5.5
 ## Changed
 * Added support for the interstitial ad format in rewarded mode

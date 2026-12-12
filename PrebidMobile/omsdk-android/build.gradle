@@ -9,7 +9,7 @@ afterEvaluate {
             release(MavenPublication) {
                 groupId = "com.iab.omid.library"
                 artifactId = "prebidorg"
-                version = '1.0.0'
+                version = rootProject.prebidSdkVersionName
                 artifacts {
                     artifact "omsdk-android-1.4.1.aar"
                 }

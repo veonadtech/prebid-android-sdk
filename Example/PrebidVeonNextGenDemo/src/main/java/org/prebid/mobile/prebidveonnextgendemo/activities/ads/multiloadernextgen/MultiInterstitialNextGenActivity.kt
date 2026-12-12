@@ -2,8 +2,8 @@ package org.prebid.mobile.prebidveonnextgendemo.activities.ads.multiloadernextge
 
 import android.os.Bundle
 import android.util.Log
-import com.yandex.mobile.ads.common.ImpressionData
 import org.prebid.mobile.api.data.SdkType
+import org.prebid.mobile.api.data.AdImpression
 import org.prebid.mobile.api.multiloadernextgen.MultiInterstitialAdLoaderNextGenGam
 import org.prebid.mobile.api.multiloadernextgen.listeners.MultiInterstitialAdListenerNextGen
 import org.prebid.mobile.prebidveonnextgendemo.activities.BaseAdActivity
@@ -49,7 +49,7 @@ class MultiInterstitialNextGenActivity : BaseAdActivity() {
             override fun onAdFailedToShow(error: String?, sdk: SdkType?) = events.failed(true)
             override fun onAdClicked(sdk: SdkType) = events.clicked(true)
             override fun onAdClosed(sdk: SdkType) = events.closed(true)
-            override fun onImpression(impressionData: ImpressionData?, sdk: SdkType) {}
+            override fun onImpression(impressionData: AdImpression?, sdk: SdkType) {}
         })
 
         loader.loadAd()

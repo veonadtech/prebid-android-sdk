@@ -3,8 +3,8 @@ package org.prebid.veondemo.activities.ads.multi
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
-import com.yandex.mobile.ads.common.ImpressionData
 import org.prebid.mobile.api.data.SdkType
+import org.prebid.mobile.api.data.AdImpression
 import org.prebid.mobile.api.multiadloader.MultiInterstitialAdLoaderLegacyGam
 import org.prebid.mobile.api.multiadloader.listeners.MultiInterstitialAdListener
 import org.prebid.veondemo.activities.BaseAdActivity
@@ -48,7 +48,7 @@ class MultiInterstitialAdActivity : BaseAdActivity() {
             override fun onAdFailedToShow(error: String?, sdk: SdkType?) = showToast("Interstitial failed to show (${sdk?.name}): $error")
             override fun onAdClicked(sdk: SdkType) = showToast("Interstitial clicked (${sdk.name})")
             override fun onAdClosed(sdk: SdkType) = showToast("Interstitial closed (${sdk.name})")
-            override fun onImpression(impressionData: ImpressionData?, sdk: SdkType) = showToast("Interstitial impression (${sdk.name})")
+            override fun onImpression(impressionData: AdImpression?, sdk: SdkType) = showToast("Interstitial impression (${sdk.name})")
         })
 
         interstitialLoader.loadAd()

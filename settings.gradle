@@ -1,5 +1,6 @@
 include ':PrebidMobile',
         ':PrebidMobile-core',
+        ':PrebidMobile-yandex',
         ':PrebidMobile-gamEventHandlers',
         ':PrebidMobile-nextGenEventHandlers',
         ':test-utils',
@@ -12,6 +13,7 @@ include ':PrebidMobile',
 
 project(':PrebidMobile').projectDir = new File('PrebidMobile')
 project(':PrebidMobile-core').projectDir = new File('PrebidMobile/PrebidMobile-core')
+project(':PrebidMobile-yandex').projectDir = new File('PrebidMobile/PrebidMobile-yandex')
 project(':PrebidMobile-gamEventHandlers').projectDir = new File('PrebidMobile/PrebidMobile-gamEventHandlers')
 project(':PrebidMobile-nextGenEventHandlers').projectDir = new File('PrebidMobile/PrebidMobile-nextGenEventHandlers')
 project(':omsdk-android').projectDir = new File('PrebidMobile/omsdk-android')

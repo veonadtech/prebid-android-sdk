@@ -49,21 +49,14 @@ dependencies {
     implementation libs.google.play.services.ads
     implementation libs.google.play.services.ads.identifier
 
-    // Next-Gen GMA SDK (used by api/multiloadernextgen GAM loaders). Declared compileOnly so it
-    // is NOT forced onto consumers that use the legacy play-services-ads (the two SDKs ship
-    // overlapping com.google.android.gms.ads.* classes and cannot share an APK). Apps that want
-    // the multiloadernextgen loaders add the Next-Gen SDK themselves (see PrebidVeonNextGenDemo) and
-    // must exclude play-services-ads-api. testImplementation makes it available to unit tests.
+    // Next-Gen GMA is selected by applications that use the Next-Gen loaders.
     compileOnly libs.google.next.gen.sdk
-    testImplementation libs.google.next.gen.sdk
 
     implementation libs.media3.exoplayer
     implementation libs.media3.ui
 
     implementation libs.androidx.localbroadcastmanager
 
-    // Yandex Mobile Ads SDK core lib
-    implementation libs.mobileads
 }
 
 configurations.all {
@@ -75,20 +68,6 @@ configurations.all {
     }
 }
 
-// The Next-Gen GMA SDK (testImplementation, for the multiloadernextgen loader tests) bundles its own
-// final com.google.android.gms.ads.* classes (e.g. a final AdError) that shadow the legacy
-// play-services-ads ones. On the shared unit-test classpath that makes legacy LoadAdError (which
-// extends the non-final AdError) fail to load with IncompatibleClassChangeError, breaking the legacy
-// GAM loader tests. Move the Next-Gen SDK to the end of each Test classpath so the legacy
-// com.google.android.gms.ads.* classes win; the Next-Gen tests only need its unique
-// com.google.android.libraries.ads.mobile.sdk.* classes, so ordering does not affect them.
-tasks.withType(Test).configureEach {
-    doFirst {
-        classpath = classpath.filter { !it.path.contains('ads-mobile-sdk') } +
-                classpath.filter { it.path.contains('ads-mobile-sdk') }
-    }
-}
-
 afterEvaluate {
     publishing {
         publications {
@@ -96,7 +75,7 @@ afterEvaluate {
                 from components.release
                 groupId = "org.prebid.mobile"
                 artifactId = "core"
-                version = '1.0.0'
+                version = rootProject.prebidSdkVersionName
             }
         }
     }

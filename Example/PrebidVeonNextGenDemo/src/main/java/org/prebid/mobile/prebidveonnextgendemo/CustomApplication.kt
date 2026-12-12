@@ -36,6 +36,7 @@ class CustomApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        DemoYandexRegistration.register()
         initPrebidSDK()
         TargetingParams.setSubjectToGDPR(true)
         Settings.init(this)
