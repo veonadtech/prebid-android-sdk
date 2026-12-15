@@ -7,6 +7,7 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.admanager.AdManagerAdView
 import com.yandex.mobile.ads.banner.BannerAdEventListener
 import com.yandex.mobile.ads.banner.BannerAdView
+import com.yandex.mobile.ads.common.AdRequest
 import com.yandex.mobile.ads.common.AdRequestError
 import com.yandex.mobile.ads.common.ImpressionData
 import org.junit.After
@@ -72,7 +73,7 @@ class MultiBannerLoaderTest {
         bannerConstruction = Mockito.mockConstruction(BannerView::class.java)
         gamViewConstruction = Mockito.mockConstruction(AdManagerAdView::class.java)
         // BannerAdView's context is read inside apply{...} via View.getContext(); stub it so
-        // BannerAdSize.inlineSize(context, ...) doesn't NPE on the mock.
+        // BannerAdSize.inline(context, ...) doesn't NPE on the mock.
         val testContext = context
         yandexViewConstruction = Mockito.mockConstruction(BannerAdView::class.java) { mock, _ ->
             Mockito.`when`(mock.context).thenReturn(testContext)
@@ -159,9 +160,7 @@ class MultiBannerLoaderTest {
         verify(gamView).loadAd(any())
 
         val yandexView = yandexViewConstruction.constructed()[0]
-        verify(yandexView).setAdUnitId(yandexAdUnitId)
-        // setAdSize() and loadAd() take Kotlin non-null params; capture the event listener
-        // to confirm the apply{} block (which contains those calls) ran to completion.
+        verify(yandexView).loadAd(any(AdRequest::class.java) ?: AdRequest.Builder(yandexAdUnitId).build())
         captureYandexListener()
     }
 
@@ -393,7 +392,7 @@ class MultiBannerLoaderTest {
         verify(mockListener).onAdClosed(null, SdkType.GAM)
     }
 
-    // 18. Yandex passthrough callbacks: onAdClicked, onLeftApplication, onReturnedToApplication, onImpression
+    // 18. Yandex passthrough callbacks: onAdClicked and onImpression
     @Test
     fun yandexPassthroughCallbacks_routedToListener() {
         val loader = createLoader()
@@ -403,13 +402,9 @@ class MultiBannerLoaderTest {
         val impressionData = mock(ImpressionData::class.java)
 
         yandexListener.onAdClicked()
-        yandexListener.onLeftApplication()
-        yandexListener.onReturnedToApplication()
         yandexListener.onImpression(impressionData)
 
         verify(mockListener).onAdClicked(null, SdkType.YANDEX)
-        verify(mockListener).onLeftApplication(SdkType.YANDEX)
-        verify(mockListener).onReturnedToApplication(SdkType.YANDEX)
         verify(mockListener).onImpression(impressionData, SdkType.YANDEX)
     }
 

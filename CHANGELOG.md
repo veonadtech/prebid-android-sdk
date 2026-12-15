@@ -1,8 +1,11 @@
 # CHANGELOG
 
-# 0.5.5.1
+# 0.5.5.1-yango
 ## Changed
 * Downgrade Kotlin version to 2.1.20
+* Upgrade Yandex Mobile Ads SDK to 8.8.0 and migrate banner and interstitial loaders to its API
+* Use separate Yandex mediation adapters for InMobi, Mintegral, Pangle, and Liftoff (Vungle)
+* Update the demo app to compileSdk 35; keep minSdk 21 and Google Mobile Ads SDK 23.6.0
 
 # 0.5.5
 ## Changed

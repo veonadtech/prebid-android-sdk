@@ -7,7 +7,7 @@ import com.google.android.gms.ads.admanager.AdManagerAdRequest
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAd
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAdLoadCallback
 import com.yandex.mobile.ads.common.AdError
-import com.yandex.mobile.ads.common.AdRequestConfiguration
+import com.yandex.mobile.ads.common.AdRequest
 import com.yandex.mobile.ads.common.AdRequestError
 import com.yandex.mobile.ads.common.ImpressionData
 import com.yandex.mobile.ads.interstitial.InterstitialAd
@@ -265,7 +265,7 @@ class MultiInterstitialAdLoader(
             }
 
             InterstitialAdLoader(context).apply {
-                setAdLoadListener(object : InterstitialAdLoadListener {
+                val loadListener = object : InterstitialAdLoadListener {
                     override fun onAdLoaded(interstitialAd: InterstitialAd) {
                         SdkLogUtil.info("Yandex Ad loaded", SdkAdStatus.LOADED, AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX)
                         interstitial = interstitialAd.apply {
@@ -317,9 +317,9 @@ class MultiInterstitialAdLoader(
                     override fun onAdFailedToLoad(error: AdRequestError) {
                         handleAdFailed(error.description, SdkType.YANDEX)
                     }
-                })
+                }
                 SdkLogUtil.info("Yandex Ad requested", SdkAdStatus.REQUESTED, AdFormat.INTERSTITIAL, yandexAdUnitId, SdkType.YANDEX)
-                loadAd(AdRequestConfiguration.Builder(yandexAdUnitId).build())
+                loadAd(AdRequest.Builder(yandexAdUnitId).build(), loadListener)
             }
         }
 
