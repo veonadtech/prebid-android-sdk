@@ -1,6 +1,6 @@
 # CHANGELOG
 
-# 0.5.5.1-yango
+# 0.5.5.2-yango
 ## Changed
 * Downgrade Kotlin version to 2.1.20
 * Upgrade Yandex Mobile Ads SDK to 8.8.0 and migrate banner and interstitial loaders to its API
