@@ -16,11 +16,26 @@ implementation 'com.github.veonadtech.prebid-android-sdk:eventhandlers:0.5.5.2-y
 implementation 'com.github.veonadtech.prebid-android-sdk:prebidorg:0.5.5.2-yango'
 ```
 
+Add the Yandex Mobile Ads repository to your project's `dependencyResolutionManagement.repositories` in `settings.gradle` (or to `allprojects.repositories` in the root `build.gradle` if your project uses that layout):
+
+```gradle
+maven {
+    url = uri('https://ads.maven.yandex.net/')
+    content {
+        includeGroup('com.yandex.android')
+        includeGroupAndSubgroups('com.yandex.ads')
+    }
+}
+```
+
+Yandex Mobile Ads 8.8.0 and its mediation adapters are resolved from this repository, not Maven Central. The consuming app needs this repository even when it depends on the SDK through the `core` artifact.
+
 ## Yandex Mobile Ads integration
 
 This version uses Yandex Mobile Ads SDK 8.8.0. The demo app includes separate mediation adapters for InMobi 11.4.1.3, Mintegral 17.1.81.3, Pangle 8.3.0.4.1, and Liftoff (Vungle) 7.7.9.1. It compiles with Android API 35 and keeps minSdk 21.
 
 The existing Google Mobile Ads SDK dependency remains at 23.6.0 for GAM integration.
+
 ## Known Issues and Solutions
 
 ### Guava ListenableFuture Conflict with CameraX
