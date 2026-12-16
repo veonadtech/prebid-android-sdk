@@ -8,6 +8,7 @@ import com.google.android.gms.ads.admanager.AdManagerInterstitialAd
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAdLoadCallback
 import com.yandex.mobile.ads.common.AdError
 import com.yandex.mobile.ads.common.AdRequestError
+import com.yandex.mobile.ads.common.AdRequest
 import com.yandex.mobile.ads.common.ImpressionData
 import com.yandex.mobile.ads.interstitial.InterstitialAd
 import com.yandex.mobile.ads.interstitial.InterstitialAdEventListener
@@ -119,7 +120,11 @@ class MultiInterstitialAdLoaderTest {
     private fun captureYandexLoadListener(): InterstitialAdLoadListener {
         val loader = yandexLoaderConstruction.constructed()[0]
         val captor = ArgumentCaptor.forClass(InterstitialAdLoadListener::class.java)
-        verify(loader).setAdLoadListener(captor.capture())
+        val fallbackListener = mock(InterstitialAdLoadListener::class.java)
+        verify(loader).loadAd(
+            any(AdRequest::class.java) ?: AdRequest.Builder(yandexAdUnitId).build(),
+            captor.capture() ?: fallbackListener
+        )
         return captor.value
     }
 
@@ -171,8 +176,7 @@ class MultiInterstitialAdLoaderTest {
         assertEquals(1, prebidConstruction.constructed().size)
         verify(prebidConstruction.constructed()[0]).loadAd()
         assertEquals(1, yandexLoaderConstruction.constructed().size)
-        // loadAd(AdRequestConfiguration) is Kotlin non-null; capture the load listener instead
-        // to confirm the apply{} block ran to completion.
+        // Capture the load listener to confirm the Yandex request was made.
         captureYandexLoadListener()
 
         val states = sdkStatesOf(loader)

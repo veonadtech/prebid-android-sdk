@@ -1,5 +1,12 @@
 # CHANGELOG
 
+# 0.5.5.2
+## Changed
+* Upgrade Yandex Mobile Ads SDK to 8.8.0 and migrate banner and interstitial loaders to its API
+* Use separate Yandex mediation adapters for InMobi, Mintegral, Pangle, and Liftoff (Vungle)
+* Update the demo app to compileSdk 35; keep minSdk 21 and Google Mobile Ads SDK 23.6.0
+* Deprecate `MultiBannerViewListener.onLeftApplication` and `onReturnedToApplication`: `MultiBannerLoader` no longer emits these callbacks for any SDK. Integrations relying on them will no longer receive these events.
+
 # 0.5.5.1
 ## Changed
 * Downgrade Kotlin version to 2.1.20

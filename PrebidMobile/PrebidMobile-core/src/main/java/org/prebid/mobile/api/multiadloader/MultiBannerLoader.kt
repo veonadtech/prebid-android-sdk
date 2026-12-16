@@ -279,8 +279,7 @@ class MultiBannerLoader(
 
             isAdLoaded = false
             banner = BannerAdView(context).apply {
-                setAdUnitId(yandexAdUnitId)
-                setAdSize(BannerAdSize.inlineSize(context, size.width, size.height))
+                setAdSize(BannerAdSize.inline(context, size.width, size.height))
 
                 setBannerAdEventListener(object : BannerAdEventListener {
                     override fun onAdLoaded() {
@@ -307,22 +306,6 @@ class MultiBannerLoader(
                         )
                     }
 
-                    override fun onLeftApplication() {
-                        listener?.onLeftApplication(SdkType.YANDEX)
-                        SdkLogUtil.info(
-                            "Yandex Ad left application", SdkAdStatus.LEFTAPPLICATION,
-                            AdFormat.BANNER, yandexAdUnitId, SdkType.YANDEX
-                        )
-                    }
-
-                    override fun onReturnedToApplication() {
-                        listener?.onReturnedToApplication(SdkType.YANDEX)
-                        SdkLogUtil.info(
-                            "Yandex Ad returned to application", SdkAdStatus.RETURNEDTOAPPLICATION,
-                            AdFormat.BANNER, yandexAdUnitId, SdkType.YANDEX
-                        )
-                    }
-
                     override fun onImpression(impressionData: ImpressionData?) {
                         listener?.onImpression(impressionData, SdkType.YANDEX)
                         SdkLogUtil.info(
@@ -333,7 +316,7 @@ class MultiBannerLoader(
                 })
 
                 SdkLogUtil.info("Yandex Ad requested", SdkAdStatus.REQUESTED, AdFormat.BANNER, yandexAdUnitId, SdkType.YANDEX)
-                loadAd(AdRequest.Builder().build())
+                loadAd(AdRequest.Builder(yandexAdUnitId).build())
             }
         }
 
