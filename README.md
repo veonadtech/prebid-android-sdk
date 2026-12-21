@@ -10,10 +10,10 @@ Visit the [Prebid documentation](https://docs.prebid.org/prebid-mobile/pbm-api/a
 Easily include the Prebid Mobile SDK using Maven. Simply add this line to your gradle dependencies:
 
 ```
-implementation 'com.github.veonadtech.prebid-android-sdk:mobile:0.5.5.2-yango'
-implementation 'com.github.veonadtech.prebid-android-sdk:core:0.5.5.2-yango'
-implementation 'com.github.veonadtech.prebid-android-sdk:eventhandlers:0.5.5.2-yango'
-implementation 'com.github.veonadtech.prebid-android-sdk:prebidorg:0.5.5.2-yango'
+implementation 'com.github.veonadtech.prebid-android-sdk:mobile:0.5.6-yango'
+implementation 'com.github.veonadtech.prebid-android-sdk:core:0.5.6-yango'
+implementation 'com.github.veonadtech.prebid-android-sdk:eventhandlers:0.5.6-yango'
+implementation 'com.github.veonadtech.prebid-android-sdk:prebidorg:0.5.6-yango'
 ```
 
 Add the Yandex Mobile Ads repository to your project's `dependencyResolutionManagement.repositories` in `settings.gradle` (or to `allprojects.repositories` in the root `build.gradle` if your project uses that layout):
