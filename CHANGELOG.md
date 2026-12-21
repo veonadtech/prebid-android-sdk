@@ -2,8 +2,8 @@
 
 # 0.5.6-yango
 ## Fixed
-* Forward GAM interstitial display, click, dismiss, and show-failure events from `MultiInterstitialAdLoader` through `MultiInterstitialAdListener`.
-* Release the loaded GAM interstitial after dismissal or show failure, so consumers can load and display another ad.
+* Forward GAM interstitial display, impression, click, dismiss, and show-failure events from `MultiInterstitialAdLoader` through `MultiInterstitialAdListener`.
+* Preserve callbacks for a displayed GAM interstitial when another load starts; release its reference after dismissal or show failure.
 
 # 0.5.5.2
 ## Changed
