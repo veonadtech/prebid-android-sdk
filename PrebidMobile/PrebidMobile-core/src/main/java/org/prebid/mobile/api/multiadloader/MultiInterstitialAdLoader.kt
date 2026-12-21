@@ -221,6 +221,7 @@ class MultiInterstitialAdLoader(
 
     private inner class GamAdLoader : AdLoader {
         private var interstitial: AdManagerInterstitialAd? = null
+        private var displayedInterstitial: AdManagerInterstitialAd? = null
 
         override fun load() {
             if (gamAdUnitId.isNullOrEmpty()) {
@@ -235,22 +236,26 @@ class MultiInterstitialAdLoader(
                     interstitial = interstitialAd
                     interstitialAd.fullScreenContentCallback = object : FullScreenContentCallback() {
                         override fun onAdShowedFullScreenContent() {
-                            if (interstitial === interstitialAd) listener?.onAdDisplayed(SdkType.GAM)
+                            if (displayedInterstitial === interstitialAd) listener?.onAdDisplayed(SdkType.GAM)
+                        }
+
+                        override fun onAdImpression() {
+                            if (displayedInterstitial === interstitialAd) listener?.onImpression(null, SdkType.GAM)
                         }
 
                         override fun onAdClicked() {
-                            if (interstitial === interstitialAd) listener?.onAdClicked(SdkType.GAM)
+                            if (displayedInterstitial === interstitialAd) listener?.onAdClicked(SdkType.GAM)
                         }
 
                         override fun onAdDismissedFullScreenContent() {
-                            if (interstitial !== interstitialAd) return
-                            interstitial = null
+                            if (displayedInterstitial !== interstitialAd) return
+                            displayedInterstitial = null
                             listener?.onAdClosed(SdkType.GAM)
                         }
 
                         override fun onAdFailedToShowFullScreenContent(adError: GamAdError) {
-                            if (interstitial !== interstitialAd) return
-                            interstitial = null
+                            if (displayedInterstitial !== interstitialAd) return
+                            displayedInterstitial = null
                             listener?.onAdFailedToShow(adError.message, SdkType.GAM)
                         }
                     }
@@ -269,11 +274,20 @@ class MultiInterstitialAdLoader(
         }
 
         override fun show() {
-            interstitial?.show(context as Activity)
+            if (displayedInterstitial != null) {
+                listener?.onAdFailedToShow("GAM interstitial is already displayed", SdkType.GAM)
+                return
+            }
+            interstitial?.let { ad ->
+                displayedInterstitial = ad
+                interstitial = null
+                ad.show(context as Activity)
+            }
         }
 
         override fun destroy() {
             interstitial = null
+            // A displayed ad still owns its fullscreen callback after a new load starts.
             LogUtil.debug(TAG, "Ad destroyed: ${SdkType.GAM}")
         }
     }

@@ -424,10 +424,12 @@ class MultiInterstitialAdLoaderTest {
         verify(gamAd).setFullScreenContentCallback(captor.capture())
         loader.showAd()
         captor.value.onAdShowedFullScreenContent()
+        captor.value.onAdImpression()
         captor.value.onAdClicked()
         captor.value.onAdDismissedFullScreenContent()
 
         verify(mockListener).onAdDisplayed(SdkType.GAM)
+        verify(mockListener).onImpression(null, SdkType.GAM)
         verify(mockListener).onAdClicked(SdkType.GAM)
         verify(mockListener).onAdClosed(SdkType.GAM)
     }
@@ -445,9 +447,33 @@ class MultiInterstitialAdLoaderTest {
         val error = mock(GamAdError::class.java)
         Mockito.`when`(error.message).thenReturn("GAM show failed")
         loader.showAd()
+        loader.loadAd()
         captor.value.onAdFailedToShowFullScreenContent(error)
 
         verify(mockListener).onAdFailedToShow(eq("GAM show failed"), eq(SdkType.GAM))
+    }
+
+    @Test
+    fun gamFullScreenCallbacks_surviveReloadWhileDisplayed() {
+        SdkConfigHolder.priorityOrderSDK = listOf(SdkType.GAM, SdkType.PREBID, SdkType.YANDEX)
+        val loader = createLoader()
+        loader.loadAd()
+        val gamAd = mock(AdManagerInterstitialAd::class.java)
+        captureGamCallback().onAdLoaded(gamAd)
+        val captor = ArgumentCaptor.forClass(FullScreenContentCallback::class.java)
+        verify(gamAd).setFullScreenContentCallback(captor.capture())
+
+        loader.showAd()
+        captor.value.onAdShowedFullScreenContent()
+        loader.loadAd()
+        captor.value.onAdImpression()
+        captor.value.onAdClicked()
+        captor.value.onAdDismissedFullScreenContent()
+
+        verify(mockListener).onAdDisplayed(SdkType.GAM)
+        verify(mockListener).onImpression(null, SdkType.GAM)
+        verify(mockListener).onAdClicked(SdkType.GAM)
+        verify(mockListener).onAdClosed(SdkType.GAM)
     }
 
     // 17. showAd YANDEX selected → delegates to InterstitialAd.show(activity)
