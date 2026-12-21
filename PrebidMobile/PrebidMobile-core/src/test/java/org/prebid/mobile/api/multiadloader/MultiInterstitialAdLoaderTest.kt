@@ -2,6 +2,8 @@ package org.prebid.mobile.api.multiadloader
 
 import android.app.Activity
 import android.content.Context
+import com.google.android.gms.ads.AdError as GamAdError
+import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.admanager.AdManagerAdRequest
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAd
@@ -408,6 +410,44 @@ class MultiInterstitialAdLoaderTest {
 
         loader.showAd()
         verify(gamAd).show(context as Activity)
+    }
+
+    @Test
+    fun gamFullScreenCallbacks_forwardLifecycleEvents() {
+        SdkConfigHolder.priorityOrderSDK = listOf(SdkType.GAM, SdkType.PREBID, SdkType.YANDEX)
+        val loader = createLoader()
+        loader.loadAd()
+        val gamAd = mock(AdManagerInterstitialAd::class.java)
+        captureGamCallback().onAdLoaded(gamAd)
+
+        val captor = ArgumentCaptor.forClass(FullScreenContentCallback::class.java)
+        verify(gamAd).setFullScreenContentCallback(captor.capture())
+        loader.showAd()
+        captor.value.onAdShowedFullScreenContent()
+        captor.value.onAdClicked()
+        captor.value.onAdDismissedFullScreenContent()
+
+        verify(mockListener).onAdDisplayed(SdkType.GAM)
+        verify(mockListener).onAdClicked(SdkType.GAM)
+        verify(mockListener).onAdClosed(SdkType.GAM)
+    }
+
+    @Test
+    fun gamFullScreenCallbacks_forwardShowFailure() {
+        SdkConfigHolder.priorityOrderSDK = listOf(SdkType.GAM, SdkType.PREBID, SdkType.YANDEX)
+        val loader = createLoader()
+        loader.loadAd()
+        val gamAd = mock(AdManagerInterstitialAd::class.java)
+        captureGamCallback().onAdLoaded(gamAd)
+
+        val captor = ArgumentCaptor.forClass(FullScreenContentCallback::class.java)
+        verify(gamAd).setFullScreenContentCallback(captor.capture())
+        val error = mock(GamAdError::class.java)
+        Mockito.`when`(error.message).thenReturn("GAM show failed")
+        loader.showAd()
+        captor.value.onAdFailedToShowFullScreenContent(error)
+
+        verify(mockListener).onAdFailedToShow(eq("GAM show failed"), eq(SdkType.GAM))
     }
 
     // 17. showAd YANDEX selected → delegates to InterstitialAd.show(activity)

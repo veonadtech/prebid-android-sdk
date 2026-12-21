@@ -2,6 +2,8 @@ package org.prebid.mobile.api.multiadloader
 
 import android.app.Activity
 import android.content.Context
+import com.google.android.gms.ads.AdError as GamAdError
+import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.admanager.AdManagerAdRequest
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAd
@@ -231,6 +233,27 @@ class MultiInterstitialAdLoader(
             AdManagerInterstitialAd.load(context, gamAdUnitId, request, object : AdManagerInterstitialAdLoadCallback() {
                 override fun onAdLoaded(interstitialAd: AdManagerInterstitialAd) {
                     interstitial = interstitialAd
+                    interstitialAd.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdShowedFullScreenContent() {
+                            if (interstitial === interstitialAd) listener?.onAdDisplayed(SdkType.GAM)
+                        }
+
+                        override fun onAdClicked() {
+                            if (interstitial === interstitialAd) listener?.onAdClicked(SdkType.GAM)
+                        }
+
+                        override fun onAdDismissedFullScreenContent() {
+                            if (interstitial !== interstitialAd) return
+                            interstitial = null
+                            listener?.onAdClosed(SdkType.GAM)
+                        }
+
+                        override fun onAdFailedToShowFullScreenContent(adError: GamAdError) {
+                            if (interstitial !== interstitialAd) return
+                            interstitial = null
+                            listener?.onAdFailedToShow(adError.message, SdkType.GAM)
+                        }
+                    }
                     handleAdLoaded(SdkType.GAM)
                     SdkLogUtil.info("GAM Ad loaded", SdkAdStatus.LOADED, AdFormat.INTERSTITIAL, gamAdUnitId, SdkType.GAM)
                 }
