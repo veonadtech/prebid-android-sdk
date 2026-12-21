@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 0.5.6-yango
+## Fixed
+* Forward GAM interstitial display, click, dismiss, and show-failure events from `MultiInterstitialAdLoader` through `MultiInterstitialAdListener`.
+* Release the loaded GAM interstitial after dismissal or show failure, so consumers can load and display another ad.
+
 # 0.5.5.2
 ## Changed
 * Upgrade Yandex Mobile Ads SDK to 8.8.0 and migrate banner and interstitial loaders to its API
