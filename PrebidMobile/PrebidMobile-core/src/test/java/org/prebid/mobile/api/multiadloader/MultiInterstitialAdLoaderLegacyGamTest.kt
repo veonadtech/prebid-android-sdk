@@ -2,6 +2,8 @@ package org.prebid.mobile.api.multiadloader
 
 import android.app.Activity
 import android.content.Context
+import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.admanager.AdManagerAdRequest
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAd
@@ -328,6 +330,83 @@ class MultiInterstitialAdLoaderLegacyGamTest {
         loader.showAd()
 
         verify(gamAd).show(any(Activity::class.java))
+    }
+
+    @Test
+    fun gamFullscreenEventsReachListenerAndAdCannotShowTwice() {
+        SdkConfigHolder.priorityOrderSDK = listOf(SdkType.GAM)
+        val loader = createLoader()
+        loader.loadAd()
+        val gamAd = mock(AdManagerInterstitialAd::class.java)
+        captureGamCallback().onAdLoaded(gamAd)
+        val callbackCaptor = ArgumentCaptor.forClass(FullScreenContentCallback::class.java)
+        verify(gamAd).setFullScreenContentCallback(callbackCaptor.capture())
+        val callback = callbackCaptor.value
+
+        loader.showAd()
+        loader.showAd()
+        verify(gamAd, times(1)).show(context as Activity)
+        verify(mockListener).onAdFailedToShow("GAM interstitial is already displayed", SdkType.GAM)
+
+        callback.onAdShowedFullScreenContent()
+        callback.onAdImpression()
+        callback.onAdClicked()
+        callback.onAdDismissedFullScreenContent()
+        callback.onAdDismissedFullScreenContent()
+
+        verify(mockListener).onAdDisplayed(SdkType.GAM)
+        verify(mockListener).onImpression(SdkType.GAM)
+        verify(mockListener).onAdClicked(SdkType.GAM)
+        verify(mockListener, times(1)).onAdClosed(SdkType.GAM)
+        loader.showAd()
+        verify(gamAd, times(1)).show(context as Activity)
+    }
+
+    @Test
+    fun gamFullscreenCallbackSurvivesReloadWhileDisplayed() {
+        SdkConfigHolder.priorityOrderSDK = listOf(SdkType.GAM)
+        val loader = createLoader()
+        loader.loadAd()
+        val gamAd = mock(AdManagerInterstitialAd::class.java)
+        captureGamCallback().onAdLoaded(gamAd)
+        val callbackCaptor = ArgumentCaptor.forClass(FullScreenContentCallback::class.java)
+        verify(gamAd).setFullScreenContentCallback(callbackCaptor.capture())
+        loader.showAd()
+
+        loader.loadAd()
+        callbackCaptor.value.onAdShowedFullScreenContent()
+        loader.showAd()
+        verify(mockListener).onAdDisplayed(SdkType.GAM)
+        verify(mockListener).onAdFailedToShow("GAM interstitial is already displayed", SdkType.GAM)
+
+        callbackCaptor.value.onAdDismissedFullScreenContent()
+        val nextAd = mock(AdManagerInterstitialAd::class.java)
+        captureGamCallback(2).onAdLoaded(nextAd)
+        loader.showAd()
+        verify(nextAd).show(context as Activity)
+    }
+
+    @Test
+    fun gamShowFailureAllowsAnotherAdToLoadAndShow() {
+        SdkConfigHolder.priorityOrderSDK = listOf(SdkType.GAM)
+        val loader = createLoader()
+        loader.loadAd()
+        val gamAd = mock(AdManagerInterstitialAd::class.java)
+        captureGamCallback().onAdLoaded(gamAd)
+        val callbackCaptor = ArgumentCaptor.forClass(FullScreenContentCallback::class.java)
+        verify(gamAd).setFullScreenContentCallback(callbackCaptor.capture())
+        loader.showAd()
+
+        val error = mock(AdError::class.java)
+        Mockito.`when`(error.message).thenReturn("GAM show failed")
+        callbackCaptor.value.onAdFailedToShowFullScreenContent(error)
+        verify(mockListener).onAdFailedToShow("GAM show failed", SdkType.GAM)
+
+        loader.loadAd()
+        val nextAd = mock(AdManagerInterstitialAd::class.java)
+        captureGamCallback(2).onAdLoaded(nextAd)
+        loader.showAd()
+        verify(nextAd).show(context as Activity)
     }
 
     // 14. destroy() resets all states to NOT_STARTED and destroys inner loaders

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 0.5.6
+## Fixed
+* Forward GAM interstitial display, impression, click, dismiss, and show-failure events from `MultiInterstitialAdLoaderLegacyGam` through `MultiInterstitialAdListener`.
+* Release the loaded GAM interstitial after dismissal or show failure, so consumers can load and display another ad.
+
 # 0.5.5
 ## Changed
 * Added support for the interstitial ad format in rewarded mode
