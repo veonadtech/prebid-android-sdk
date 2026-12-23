@@ -10,5 +10,6 @@ interface MultiInterstitialAdListener {
     fun onAdFailedToShow(error: String?, sdk: SdkType?)
     fun onAdClicked(sdk: SdkType)
     fun onAdClosed(sdk: SdkType)
+    fun onImpression(sdk: SdkType) {}
 
 }
