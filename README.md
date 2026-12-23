@@ -7,14 +7,16 @@ Visit the [Prebid documentation](https://docs.prebid.org/prebid-mobile/pbm-api/a
 
 ## Use Maven?
 
-Easily include the Prebid Mobile SDK using Maven. Simply add this line to your gradle dependencies:
+Include the `0.5.6-legacy` artifacts in your Gradle dependencies:
 
 ```
-implementation 'com.github.veonadtech.prebid-android-sdk:mobile:0.0.7'
-implementation 'com.github.veonadtech.prebid-android-sdk:core:0.0.7'
-implementation 'com.github.veonadtech.prebid-android-sdk:eventhandlers:0.0.7'
-implementation 'com.github.veonadtech.prebid-android-sdk:prebidorg:0.0.7'
+implementation 'com.github.veonadtech.prebid-android-sdk:mobile:0.5.6-legacy'
+implementation 'com.github.veonadtech.prebid-android-sdk:core:0.5.6-legacy'
+implementation 'com.github.veonadtech.prebid-android-sdk:eventhandlers:0.5.6-legacy'
+implementation 'com.github.veonadtech.prebid-android-sdk:prebidorg:0.5.6-legacy'
 ```
+
+These artifacts are built with Kotlin 2.1.20. Set your Android project's `kotlinVersion` to `2.1.20` when using this release.
 
 ## Known Issues and Solutions
 

@@ -1,6 +1,9 @@
 # CHANGELOG
 
 # 0.5.6-legacy
+## Changed
+* Build the legacy SDK with Kotlin 2.1.20 for compatibility with Kotlin 2.1.20 Android projects.
+
 ## Fixed
 * Forward GAM interstitial display, impression, click, dismiss, and show-failure events from `MultiInterstitialAdLoader` through `MultiInterstitialAdListener`.
 * Release the loaded GAM interstitial after dismissal or show failure, so consumers can load and display another ad.
