@@ -2,6 +2,8 @@ package org.prebid.mobile.api.multiadloader
 
 import android.app.Activity
 import android.content.Context
+import com.google.android.gms.ads.AdError as GamAdError
+import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.admanager.AdManagerAdRequest
 import com.google.android.gms.ads.admanager.AdManagerInterstitialAd
@@ -50,10 +52,11 @@ class MultiInterstitialAdLoader(
     private var listener: MultiInterstitialAdListener? = null
     private val sdkStates = mutableMapOf<SdkType, SdkState>()
     private val priorityOrder = SdkConfigHolder.priorityOrderSDK.toMutableList()
+    private val gamAdLoader = GamAdLoader()
 
     private val adLoaders = mapOf(
         SdkType.PREBID to PrebidAdLoader(),
-        SdkType.GAM to GamAdLoader(),
+        SdkType.GAM to gamAdLoader,
         SdkType.YANDEX to YandexAdLoader()
     )
 
@@ -90,6 +93,10 @@ class MultiInterstitialAdLoader(
     }
 
     fun showAd() {
+        if (gamAdLoader.isDisplaying()) {
+            listener?.onAdFailedToShow("GAM interstitial is already displayed", SdkType.GAM)
+            return
+        }
         selectedSDK?.let { sdk ->
             adLoaders[sdk]?.show()
         } ?: run {
@@ -219,6 +226,9 @@ class MultiInterstitialAdLoader(
 
     private inner class GamAdLoader : AdLoader {
         private var interstitial: AdManagerInterstitialAd? = null
+        private var displayedInterstitial: AdManagerInterstitialAd? = null
+
+        fun isDisplaying() = displayedInterstitial != null
 
         override fun load() {
             if (gamAdUnitId.isNullOrEmpty()) {
@@ -231,6 +241,39 @@ class MultiInterstitialAdLoader(
             AdManagerInterstitialAd.load(context, gamAdUnitId, request, object : AdManagerInterstitialAdLoadCallback() {
                 override fun onAdLoaded(interstitialAd: AdManagerInterstitialAd) {
                     interstitial = interstitialAd
+                    interstitialAd.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdShowedFullScreenContent() {
+                            if (displayedInterstitial !== interstitialAd) return
+                            listener?.onAdDisplayed(SdkType.GAM)
+                            SdkLogUtil.info("GAM Ad shown", SdkAdStatus.DISPLAYED, AdFormat.INTERSTITIAL, gamAdUnitId, SdkType.GAM)
+                        }
+
+                        override fun onAdImpression() {
+                            if (displayedInterstitial !== interstitialAd) return
+                            listener?.onImpression(null, SdkType.GAM)
+                            SdkLogUtil.info("GAM Ad impression", SdkAdStatus.IMPRESSION, AdFormat.INTERSTITIAL, gamAdUnitId, SdkType.GAM)
+                        }
+
+                        override fun onAdClicked() {
+                            if (displayedInterstitial !== interstitialAd) return
+                            listener?.onAdClicked(SdkType.GAM)
+                            SdkLogUtil.info("GAM Ad clicked", SdkAdStatus.CLICKED, AdFormat.INTERSTITIAL, gamAdUnitId, SdkType.GAM)
+                        }
+
+                        override fun onAdDismissedFullScreenContent() {
+                            if (displayedInterstitial !== interstitialAd) return
+                            displayedInterstitial = null
+                            listener?.onAdClosed(SdkType.GAM)
+                            SdkLogUtil.info("GAM Ad closed", SdkAdStatus.CLOSED, AdFormat.INTERSTITIAL, gamAdUnitId, SdkType.GAM)
+                        }
+
+                        override fun onAdFailedToShowFullScreenContent(adError: GamAdError) {
+                            if (displayedInterstitial !== interstitialAd) return
+                            displayedInterstitial = null
+                            listener?.onAdFailedToShow(adError.message, SdkType.GAM)
+                            SdkLogUtil.info("GAM Ad failed to show: ${adError.message}", SdkAdStatus.FAILED, AdFormat.INTERSTITIAL, gamAdUnitId, SdkType.GAM)
+                        }
+                    }
                     handleAdLoaded(SdkType.GAM)
                     SdkLogUtil.info("GAM Ad loaded", SdkAdStatus.LOADED, AdFormat.INTERSTITIAL, gamAdUnitId, SdkType.GAM)
                 }
@@ -246,11 +289,33 @@ class MultiInterstitialAdLoader(
         }
 
         override fun show() {
-            interstitial?.show(context as Activity)
+            val activity = context as? Activity
+            if (activity == null) {
+                reportShowFailure("GAM interstitial requires an Activity context")
+                return
+            }
+            interstitial?.let { ad ->
+                displayedInterstitial = ad
+                interstitial = null
+                try {
+                    ad.show(activity)
+                } catch (e: Exception) {
+                    if (displayedInterstitial === ad) {
+                        displayedInterstitial = null
+                        reportShowFailure(e.message ?: "GAM interstitial failed to show")
+                    }
+                }
+            }
+        }
+
+        private fun reportShowFailure(message: String) {
+            listener?.onAdFailedToShow(message, SdkType.GAM)
+            SdkLogUtil.info("GAM Ad failed to show: $message", SdkAdStatus.FAILED, AdFormat.INTERSTITIAL, gamAdUnitId, SdkType.GAM)
         }
 
         override fun destroy() {
             interstitial = null
+            // A displayed ad still owns its fullscreen callback after a new load starts.
             LogUtil.debug(TAG, "Ad destroyed: ${SdkType.GAM}")
         }
     }
