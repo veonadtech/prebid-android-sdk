@@ -81,6 +81,10 @@ abstract class BaseMultiInterstitialAdLoader(
     }
 
     fun showAd() {
+        if (adLoaders[SdkType.GAM]?.isDisplaying() == true) {
+            notifyAdFailedToShow("GAM interstitial is already displayed", SdkType.GAM)
+            return
+        }
         selectedSDK?.let { sdk ->
             adLoaders[sdk]?.show()
         } ?: notifyAdFailedToShow("No loaded interstitial ad to show", null)
@@ -121,6 +125,10 @@ abstract class BaseMultiInterstitialAdLoader(
 
     protected fun notifyAdClicked(sdk: SdkType) {
         listener?.onAdClicked(sdk)
+    }
+
+    protected fun notifyAdImpression(sdk: SdkType) {
+        listener?.onImpression(sdk)
     }
 
     protected fun notifyAdClosed(sdk: SdkType) {
@@ -227,6 +235,7 @@ abstract class BaseMultiInterstitialAdLoader(
         fun load()
         fun show()
         fun destroy()
+        fun isDisplaying(): Boolean = false
     }
 
 }
