@@ -80,11 +80,12 @@ public class SdkInitializer {
                 public void onSdkConfigReceived(@NonNull SdkConfig sdkConfig) {
                     PrebidMobile.setSdkLogState(sdkConfig);
                     SdkConfigHolder.priorityOrderSDK = sdkConfig.getPriority();
-                    SdkLogUtil.configureLogServer("https://gamsdklog.veonadx.com/api/v1/log", sdkConfig.isActive());
+                    SdkLogUtil.configureLogServer(sdkConfig.getLogEndpoint(), sdkConfig.isActive(), sdkConfig.getSampling());
                 }
 
                 @Override
                 public void onError(@NonNull String error) {
+                    SdkLogUtil.configureLogServer(null, false, null);
                     LogUtil.debug(TAG, "Error loading SDK log state: " + error);
                 }
             });

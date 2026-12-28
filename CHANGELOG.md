@@ -1,5 +1,9 @@
 # CHANGELOG
 
+# 0.6.0
+## Added
+* Configure the server log endpoint and per-request server log sampling from the remote SDK configuration.
+
 # 0.5.6
 ## Fixed
 * Forward GAM interstitial display, impression, click, dismiss, and show-failure events from `MultiInterstitialAdLoaderLegacyGam` through `MultiInterstitialAdListener`.

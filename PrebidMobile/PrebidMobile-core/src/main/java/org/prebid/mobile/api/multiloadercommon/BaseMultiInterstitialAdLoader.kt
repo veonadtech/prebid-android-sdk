@@ -4,11 +4,13 @@ import android.content.Context
 import org.prebid.mobile.LogUtil
 import org.prebid.mobile.PrebidMobile
 import org.prebid.mobile.api.data.AdUnitFormat
+import org.prebid.mobile.api.data.AdFormat
 import org.prebid.mobile.api.data.SdkType
 import org.prebid.mobile.api.exceptions.AdException
 import org.prebid.mobile.api.rendering.InterstitialAdUnit
 import org.prebid.mobile.api.rendering.listeners.InterstitialAdUnitListener
 import org.prebid.mobile.configuration.SdkConfigHolder
+import org.prebid.mobile.logging.SdkLogUtil
 import java.util.EnumSet
 
 /**
@@ -61,6 +63,7 @@ abstract class BaseMultiInterstitialAdLoader(
     fun loadAd() {
         destroy()
         selectedSDK = null
+        SdkLogUtil.beginAdRequest(AdFormat.INTERSTITIAL, configId, gamAdUnitId)
 
         sdkStates.keys.forEach { sdk ->
             sdkStates[sdk] = SdkState.NOT_STARTED

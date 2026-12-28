@@ -5,11 +5,13 @@ import android.view.View
 import org.prebid.mobile.AdSize
 import org.prebid.mobile.LogUtil
 import org.prebid.mobile.PrebidMobile
+import org.prebid.mobile.api.data.AdFormat
 import org.prebid.mobile.api.data.SdkType
 import org.prebid.mobile.api.exceptions.AdException
 import org.prebid.mobile.api.rendering.BannerView
 import org.prebid.mobile.api.rendering.listeners.BannerViewListener
 import org.prebid.mobile.configuration.SdkConfigHolder
+import org.prebid.mobile.logging.SdkLogUtil
 
 /**
  * Races the configured SDKs (see [SdkConfigHolder.priorityOrderSDK]) for a banner and exposes the
@@ -53,6 +55,7 @@ abstract class BaseMultiBannerLoader(
     fun loadAd() {
         destroy()
         selectedSDK = null
+        SdkLogUtil.beginAdRequest(AdFormat.BANNER, configId, gamAdUnitId)
         val order = priorityOrder.toList()
         order.forEach { sdk ->
             adLoaders[sdk]?.load()

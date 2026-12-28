@@ -6,6 +6,7 @@ import org.prebid.mobile.PrebidMobile
 import org.prebid.mobile.api.data.AdFormat
 import org.prebid.mobile.api.data.SdkType
 import org.prebid.mobile.rendering.sdk.Level
+import org.prebid.mobile.rendering.sdk.LogSampling
 
 object SdkLogUtil {
     private const val GAM_TAG = "GAM"
@@ -26,7 +27,17 @@ object SdkLogUtil {
      */
     @JvmStatic
     fun configureLogServer(serverUrl: String?, enabled: Boolean) {
-        LogServerSender.getInstance().configure(serverUrl, enabled)
+        LogServerSender.getInstance().configure(serverUrl, enabled, LogSampling(100.0))
+    }
+
+    @JvmStatic
+    fun configureLogServer(serverUrl: String?, enabled: Boolean, sampling: LogSampling?) {
+        LogServerSender.getInstance().configure(serverUrl, enabled, sampling)
+    }
+
+    @JvmStatic
+    fun beginAdRequest(adFormat: AdFormat, vararg adUnitIds: String?) {
+        LogServerSender.getInstance().beginAdRequest(adFormat, *adUnitIds)
     }
 
     /**

@@ -1,6 +1,8 @@
 package org.prebid.mobile.logging
 
 import android.os.AsyncTask
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONObject
 import org.prebid.mobile.LogUtil
 import org.prebid.mobile.PrebidMobile
@@ -9,6 +11,8 @@ import org.prebid.mobile.api.data.SdkType
 import org.prebid.mobile.core.BuildConfig
 import org.prebid.mobile.rendering.networking.BaseNetworkTask
 import org.prebid.mobile.rendering.networking.ResponseHandler
+import org.prebid.mobile.rendering.sdk.LogSampling
+import org.prebid.mobile.rendering.sdk.isValidLogEndpoint
 import org.prebid.mobile.rendering.utils.helpers.AppInfoManager
 import org.prebid.mobile.tasksmanager.TasksManager
 import java.text.SimpleDateFormat
@@ -18,6 +22,7 @@ import java.util.TimeZone
 import java.util.concurrent.BlockingQueue
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.Random
 
 private const val OS = "ANDROID"
 
@@ -30,6 +35,7 @@ class LogServerSender private constructor() {
         private val TAG = LogServerSender::class.java.simpleName
         private const val MAX_QUEUE_SIZE = 100
         private const val BATCH_DELAY_MS = 1000L // 1 second delay between batches
+        private const val MAX_RETRY_DELAY_MS = 60_000L
 
         @Volatile
         private var instance: LogServerSender? = null
@@ -43,8 +49,24 @@ class LogServerSender private constructor() {
 
     private val logQueue: BlockingQueue<LogEntry> = LinkedBlockingQueue(MAX_QUEUE_SIZE)
     private val isProcessing = AtomicBoolean(false)
+    private val configLock = Any()
+    private val retryHandler = Handler(Looper.getMainLooper())
+    private var configurationVersion = 0L
+    private var retryDelayMs = BATCH_DELAY_MS
+    private data class SamplingKey(val format: AdFormat, val adUnitId: String)
+    private class SamplingGroup(val keys: Set<SamplingKey>, val selected: Boolean) {
+        val requestedKeys = mutableSetOf<SamplingKey>()
+    }
+    private val samplingGroups = mutableMapOf<SamplingKey, SamplingGroup>()
+    private var samplingPercentage: Double? = null
+    private var samplingPosition = 0.0
+    private var requestNumber = 0L
+    @Volatile
     private var serverUrl: String? = null
+    @Volatile
     private var enabled = false
+    internal var randomValue: () -> Double = { Random.nextDouble() }
+    internal var requestSender: (String, JSONObject, (Boolean) -> Unit) -> Unit = ::sendToServer
     private val tasksManager = TasksManager.getInstance()
 
     /**
@@ -53,82 +75,177 @@ class LogServerSender private constructor() {
      * @param serverUrl URL of the log server endpoint
      * @param enabled   Whether to enable sending logs to server
      */
-    fun configure(serverUrl: String?, enabled: Boolean) {
-        this.serverUrl = serverUrl
-        this.enabled = enabled
+    fun configure(serverUrl: String?, enabled: Boolean, sampling: LogSampling?) {
+        synchronized(configLock) {
+            val percentage = sampling?.percentage?.takeIf { it.isFinite() && it in 0.0..100.0 }
+            val validEndpoint = isValidLogEndpoint(serverUrl)
+            if (percentage != samplingPercentage) {
+                samplingGroups.clear()
+                samplingPercentage = percentage
+                samplingPosition = if (percentage != null && percentage > 0.0 && percentage < 100.0) {
+                    randomValue() * 100.0
+                } else {
+                    0.0
+                }
+            }
+            val newEnabled = enabled && validEndpoint && percentage != null
+            if (!newEnabled || this.serverUrl != serverUrl) {
+                logQueue.clear()
+                samplingGroups.clear()
+                configurationVersion++
+                retryDelayMs = BATCH_DELAY_MS
+                isProcessing.set(false)
+            }
+            this.serverUrl = if (newEnabled) serverUrl else null
+            this.enabled = newEnabled
+        }
+    }
+
+    internal fun resetForTests() {
+        synchronized(configLock) {
+            enabled = false
+            serverUrl = null
+            samplingGroups.clear()
+            samplingPercentage = null
+            samplingPosition = 0.0
+            requestNumber = 0L
+            logQueue.clear()
+            configurationVersion++
+            retryDelayMs = BATCH_DELAY_MS
+            isProcessing.set(false)
+            randomValue = { Random.nextDouble() }
+            requestSender = ::sendToServer
+        }
+    }
+
+    /**
+     * Associates the SDKs participating in one ad load with the same sampling decision.
+     */
+    fun beginAdRequest(adFormat: AdFormat, vararg adUnitIds: String?) {
+        synchronized(configLock) {
+            if (!enabled) return
+            val keys = adUnitIds.filterNotNull().filter { it.isNotBlank() }
+                .map { SamplingKey(adFormat, it) }.toSet()
+            if (keys.isNotEmpty()) registerRequest(keys)
+        }
+    }
+
+    private fun registerRequest(keys: Set<SamplingKey>): SamplingGroup {
+        val percentage = samplingPercentage ?: 0.0
+        samplingPosition += percentage
+        val selected = samplingPosition >= 100.0
+        if (selected) samplingPosition -= 100.0
+        requestNumber++
+        LogUtil.debug(TAG, "Server log sampling: request=$requestNumber, percentage=$percentage, selected=$selected")
+        return SamplingGroup(keys, selected).also { group ->
+            keys.forEach { samplingGroups[it] = group }
+        }
+    }
+
+    private fun groupFor(key: SamplingKey): SamplingGroup? {
+        return samplingGroups[key] ?: if (key.format == AdFormat.VAST) {
+            samplingGroups[SamplingKey(AdFormat.BANNER, key.adUnitId)]
+                ?: samplingGroups[SamplingKey(AdFormat.INTERSTITIAL, key.adUnitId)]
+        } else null
     }
 
     /**
      * Add a log entry to be sent to server
      */
     fun sendLog(status: SdkAdStatus, message: String, adFormat: AdFormat, adUnitId: String, sdkType: SdkType) {
-        if (!enabled || serverUrl.isNullOrBlank()) return
+        synchronized(configLock) {
+            if (!enabled || serverUrl.isNullOrBlank()) return
+            val key = SamplingKey(adFormat, adUnitId)
+            var group = groupFor(key)
+            if (group == null || (status == SdkAdStatus.REQUESTED && key in group.requestedKeys)) {
+                group = registerRequest(group?.keys ?: setOf(key))
+            }
+            if (status == SdkAdStatus.REQUESTED) group.requestedKeys.add(key)
+            if (!group.selected) return
+            val entry = LogEntry(
+                status = status,
+                message = message,
+                timestamp = getTimeStamp(),
+                accountId = PrebidMobile.getPrebidServerAccountId(),
+                appVersion = BuildConfig.VERSION,
+                adId = PrebidMobile.getAAID(),
+                os = OS,
+                adFormat = adFormat.name,
+                adUnitId = adUnitId,
+                sdkType = sdkType
+            )
 
-        val entry = LogEntry(
-            status = status,
-            message = message,
-            timestamp = getTimeStamp(),
-            accountId = PrebidMobile.getPrebidServerAccountId(),
-            appVersion = BuildConfig.VERSION,
-            adId = PrebidMobile.getAAID(),
-            os = OS,
-            adFormat = adFormat.name,
-            adUnitId = adUnitId,
-            sdkType = sdkType
-        )
-
-        // Add to queue, remove oldest if queue is full
-        if (!logQueue.offer(entry)) {
-            logQueue.poll() // Remove oldest
-            logQueue.offer(entry) // Add new
+            // Keep the in-flight entry at the head until the server accepts it.
+            if (!logQueue.offer(entry)) {
+                if (isProcessing.get()) {
+                    val iterator = logQueue.iterator()
+                    if (iterator.hasNext()) iterator.next()
+                    if (iterator.hasNext()) {
+                        iterator.next()
+                        iterator.remove()
+                    }
+                } else {
+                    logQueue.poll()
+                }
+                logQueue.offer(entry)
+            }
         }
 
-        // Process queue if not already processing
-        if (isProcessing.compareAndSet(false, true)) {
-            processLogQueue()
-        }
+        processLogQueue()
     }
 
     private fun processLogQueue() {
-        // Process logs in background thread using TasksManager
-        tasksManager.executeOnBackgroundThread {
-            try {
-                while (logQueue.isNotEmpty()) {
-                    sendLogBatch()
+        val version = synchronized(configLock) {
+            if (!enabled || logQueue.isEmpty() || !isProcessing.compareAndSet(false, true)) return
+            configurationVersion
+        }
+        tasksManager.executeOnBackgroundThread { sendLogBatch(version) }
+    }
 
-                    // Wait between batches if more logs are pending
-                    if (logQueue.isNotEmpty()) {
-                        try {
-                            Thread.sleep(BATCH_DELAY_MS)
-                        } catch (e: InterruptedException) {
-                            Thread.currentThread().interrupt()
-                            break
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                LogUtil.error(TAG, "Error processing log queue: ${e.message}")
-            } finally {
+    private fun sendLogBatch(version: Long) {
+        val pending = synchronized(configLock) {
+            if (version != configurationVersion || !enabled) return
+            val endpoint = serverUrl
+            val entry = logQueue.peek()
+            if (endpoint == null || entry == null) {
                 isProcessing.set(false)
+                return
             }
+            endpoint to entry
         }
-    }
-
-    private fun sendLogBatch() {
+        val (endpoint, entry) = pending
         try {
-            val entry: LogEntry? = logQueue.poll()
-            entry?.let { log ->
-                sendToServer(log.toJson())
-            }
-
+            requestSender(endpoint, entry.toJson()) { success -> finishRequest(version, entry, success) }
         } catch (e: Exception) {
-            LogUtil.error(TAG, "Error creating log batch: ${e.message}")
+            LogUtil.error(TAG, "Failed to send logs to server: ${e.message}")
+            finishRequest(version, entry, false)
         }
     }
 
-    private fun sendToServer(jsonData: JSONObject) {
+    private fun finishRequest(version: Long, entry: LogEntry, success: Boolean) {
+        val delay = synchronized(configLock) {
+            if (version != configurationVersion || logQueue.peek() !== entry) return
+            val nextDelay = if (success) {
+                logQueue.poll()
+                retryDelayMs = BATCH_DELAY_MS
+                BATCH_DELAY_MS
+            } else {
+                val currentDelay = retryDelayMs
+                retryDelayMs = (retryDelayMs * 2).coerceAtMost(MAX_RETRY_DELAY_MS)
+                currentDelay
+            }
+            if (logQueue.isEmpty() || !enabled) {
+                isProcessing.set(false)
+                return
+            }
+            nextDelay
+        }
+        retryHandler.postDelayed({ tasksManager.executeOnBackgroundThread { sendLogBatch(version) } }, delay)
+    }
+
+    private fun sendToServer(logEndpoint: String, jsonData: JSONObject, onComplete: (Boolean) -> Unit) {
         val params = BaseNetworkTask.GetUrlParams().apply {
-            url = serverUrl
+            url = logEndpoint
             requestType = "POST"
             queryParams = jsonData.toString()
             userAgent = AppInfoManager.getUserAgent()
@@ -137,15 +254,23 @@ class LogServerSender private constructor() {
 
         val networkTask = BaseNetworkTask(object : ResponseHandler {
             override fun onResponse(response: BaseNetworkTask.GetUrlResult) {
-                LogUtil.debug(TAG, "Logs sent successfully to server")
+                if (response.isOkStatusCode) {
+                    LogUtil.debug(TAG, "Logs sent successfully to server")
+                    onComplete(true)
+                } else {
+                    LogUtil.error(TAG, "Failed to send logs to server: HTTP ${response.statusCode}")
+                    onComplete(false)
+                }
             }
 
             override fun onError(msg: String, responseTime: Long) {
                 LogUtil.error(TAG, "Failed to send logs to server: $msg")
+                onComplete(false)
             }
 
             override fun onErrorWithException(e: Exception, responseTime: Long) {
                 LogUtil.error(TAG, "Failed to send logs to server: ${e.message}")
+                onComplete(false)
             }
         })
 

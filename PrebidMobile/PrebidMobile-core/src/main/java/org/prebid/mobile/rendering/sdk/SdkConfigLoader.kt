@@ -4,6 +4,7 @@ import android.os.AsyncTask
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONObject
+import org.prebid.mobile.LogUtil
 import org.prebid.mobile.api.data.SdkType
 import org.prebid.mobile.rendering.networking.BaseNetworkTask
 import org.prebid.mobile.rendering.networking.BaseNetworkTask.GetUrlResult
@@ -91,7 +92,7 @@ class SdkConfigLoader {
         }
     }
 
-    private fun parseConfigResponse(json: String): SdkConfig {
+    internal fun parseConfigResponse(json: String): SdkConfig {
         val jsonObject = JSONObject(json)
         val isActive: Boolean = jsonObject.getBoolean("isActive")
 
@@ -109,7 +110,33 @@ class SdkConfigLoader {
             SdkType.valueOf(priorityJson.getString(index))
         }
 
-        return SdkConfig(isActive, sdkTypeList, level, priorityList)
+        val logEndpoint = jsonObject.optString("logEndpoint").takeIf { isValidLogEndpoint(it) }
+        if (logEndpoint == null) {
+            LogUtil.error("SdkConfigLoader", "Missing or invalid logEndpoint")
+        }
+
+        val sampling = parseSampling(jsonObject)
+        return SdkConfig(isActive, sdkTypeList, level, priorityList, logEndpoint, sampling)
+    }
+
+    private fun parseSampling(config: JSONObject): LogSampling? {
+        if (!config.has("sampling")) return LogSampling(100.0)
+        try {
+            val sampling = config.getJSONObject("sampling")
+            if (sampling.getString("mode") != "RANDOM") {
+                throw IllegalArgumentException("Unsupported logging sampling mode")
+            }
+            val value = sampling.get("percentage")
+            if (value !is Number) throw IllegalArgumentException("Invalid logging sampling percentage")
+            val percentage = value.toDouble()
+            if (!percentage.isFinite() || percentage !in 0.0..100.0) {
+                throw IllegalArgumentException("Invalid logging sampling percentage")
+            }
+            return LogSampling(percentage)
+        } catch (e: Exception) {
+            LogUtil.error("SdkConfigLoader", "Invalid logging sampling: ${e.message}")
+            return null
+        }
     }
 
     private fun notifySuccess(sdks: SdkConfig) {
