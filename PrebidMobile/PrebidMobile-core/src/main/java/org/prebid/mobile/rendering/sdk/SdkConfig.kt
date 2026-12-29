@@ -12,8 +12,15 @@ data class SdkConfig @JvmOverloads constructor(
     val sampling: LogSampling? = LogSampling(100.0),
 )
 
-/** Percentage of SDK launches that may send server logs. */
-data class LogSampling(val percentage: Double)
+enum class LogSamplingMode {
+    RANDOM, SYSTEMATIC_FIRST, SYSTEMATIC_LAST
+}
+
+/** Share of ad requests selected for server logging. */
+data class LogSampling @JvmOverloads constructor(
+    val percentage: Double,
+    val mode: LogSamplingMode = LogSamplingMode.RANDOM
+)
 
 internal fun isValidLogEndpoint(value: String?): Boolean = try {
     if (value.isNullOrBlank()) false else {

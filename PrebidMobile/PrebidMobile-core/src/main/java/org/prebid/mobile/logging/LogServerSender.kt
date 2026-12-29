@@ -12,9 +12,11 @@ import org.prebid.mobile.core.BuildConfig
 import org.prebid.mobile.rendering.networking.BaseNetworkTask
 import org.prebid.mobile.rendering.networking.ResponseHandler
 import org.prebid.mobile.rendering.sdk.LogSampling
+import org.prebid.mobile.rendering.sdk.LogSamplingMode
 import org.prebid.mobile.rendering.sdk.isValidLogEndpoint
 import org.prebid.mobile.rendering.utils.helpers.AppInfoManager
 import org.prebid.mobile.tasksmanager.TasksManager
+import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -33,6 +35,7 @@ class LogServerSender private constructor() {
 
     companion object {
         private val TAG = LogServerSender::class.java.simpleName
+        private val FULL_PERCENT = BigDecimal.valueOf(100L)
         private const val MAX_QUEUE_SIZE = 100
         private const val BATCH_DELAY_MS = 1000L // 1 second delay between batches
         private const val MAX_RETRY_DELAY_MS = 60_000L
@@ -58,8 +61,8 @@ class LogServerSender private constructor() {
         val requestedKeys = mutableSetOf<SamplingKey>()
     }
     private val samplingGroups = mutableMapOf<SamplingKey, SamplingGroup>()
-    private var samplingPercentage: Double? = null
-    private var samplingPosition = 0.0
+    private var activeSampling: LogSampling? = null
+    private var samplingPosition = BigDecimal.ZERO
     private var requestNumber = 0L
     @Volatile
     private var serverUrl: String? = null
@@ -77,18 +80,18 @@ class LogServerSender private constructor() {
      */
     fun configure(serverUrl: String?, enabled: Boolean, sampling: LogSampling?) {
         synchronized(configLock) {
-            val percentage = sampling?.percentage?.takeIf { it.isFinite() && it in 0.0..100.0 }
-            val validEndpoint = isValidLogEndpoint(serverUrl)
-            if (percentage != samplingPercentage) {
-                samplingGroups.clear()
-                samplingPercentage = percentage
-                samplingPosition = if (percentage != null && percentage > 0.0 && percentage < 100.0) {
-                    randomValue() * 100.0
+            val validSampling = sampling?.takeIf { it.percentage in 0.0..100.0 }
+            if (validSampling != activeSampling) {
+                activeSampling = validSampling
+                samplingPosition = if (validSampling?.mode == LogSamplingMode.RANDOM &&
+                    validSampling.percentage > 0 && validSampling.percentage < 100
+                ) {
+                    BigDecimal.valueOf(randomValue() * 100.0)
                 } else {
-                    0.0
+                    BigDecimal.ZERO
                 }
             }
-            val newEnabled = enabled && validEndpoint && percentage != null
+            val newEnabled = enabled && isValidLogEndpoint(serverUrl) && validSampling != null
             if (!newEnabled || this.serverUrl != serverUrl) {
                 logQueue.clear()
                 samplingGroups.clear()
@@ -106,8 +109,8 @@ class LogServerSender private constructor() {
             enabled = false
             serverUrl = null
             samplingGroups.clear()
-            samplingPercentage = null
-            samplingPosition = 0.0
+            activeSampling = null
+            samplingPosition = BigDecimal.ZERO
             requestNumber = 0L
             logQueue.clear()
             configurationVersion++
@@ -131,12 +134,17 @@ class LogServerSender private constructor() {
     }
 
     private fun registerRequest(keys: Set<SamplingKey>): SamplingGroup {
-        val percentage = samplingPercentage ?: 0.0
-        samplingPosition += percentage
-        val selected = samplingPosition >= 100.0
-        if (selected) samplingPosition -= 100.0
+        val sampling = activeSampling ?: return SamplingGroup(keys, false)
+        samplingPosition += BigDecimal.valueOf(sampling.percentage)
+        // FIRST rounds the cumulative quota up, LAST rounds it down.
+        val selected = when (sampling.mode) {
+            LogSamplingMode.SYSTEMATIC_FIRST -> samplingPosition > BigDecimal.ZERO
+            LogSamplingMode.SYSTEMATIC_LAST, LogSamplingMode.RANDOM -> samplingPosition >= FULL_PERCENT
+        }
+        if (selected) samplingPosition -= FULL_PERCENT
         requestNumber++
-        LogUtil.debug(TAG, "Server log sampling: request=$requestNumber, percentage=$percentage, selected=$selected")
+        LogUtil.debug(TAG, "Server log sampling: request=$requestNumber, percentage=${sampling.percentage}, " +
+            "selected=$selected, mode=${sampling.mode}")
         return SamplingGroup(keys, selected).also { group ->
             keys.forEach { samplingGroups[it] = group }
         }

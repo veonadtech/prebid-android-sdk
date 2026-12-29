@@ -11,6 +11,7 @@ import org.prebid.mobile.PrebidMobile
 import org.prebid.mobile.api.data.AdFormat
 import org.prebid.mobile.api.data.SdkType
 import org.prebid.mobile.rendering.sdk.LogSampling
+import org.prebid.mobile.rendering.sdk.SdkConfigLoader
 import org.prebid.mobile.rendering.sdk.Level
 import org.prebid.mobile.rendering.sdk.SdkConfig
 import org.prebid.mobile.testutils.BaseSetup
@@ -43,6 +44,34 @@ class LogServerSenderSamplingTest {
     fun tearDown() {
         sender.resetForTests()
         PrebidMobile.setSdkLogState(null)
+    }
+
+    @Test
+    fun systematicModesChooseFixedPositionsWithinOneLaunch() {
+        sender.randomValue = { error("Systematic sampling must not draw a random phase") }
+        sender.requestSender = { _, _, _ -> }
+
+        fun sample(mode: String, percentage: Int): List<String> {
+            val config = SdkConfigLoader().parseConfigResponse("""
+                {"isActive":true,"sdkType":["GAM"],"level":"INFO","priority":["GAM"],
+                 "logEndpoint":"$firstEndpoint","sampling":{"mode":"$mode","percentage":$percentage}}
+            """.trimIndent())
+            val before = queue().size
+            for (number in 1..8) {
+                // Reapplying the same configuration must preserve the sequence.
+                sender.configure(config.logEndpoint, config.isActive, config.sampling)
+                sender.sendLog(SdkAdStatus.REQUESTED, "$number", AdFormat.BANNER, "unit", SdkType.GAM)
+                sender.sendLog(SdkAdStatus.LOADED, "loaded $number", AdFormat.BANNER, "unit", SdkType.GAM)
+            }
+            return queue().drop(before).map { it.message }
+        }
+
+        assertEquals(listOf("1", "loaded 1", "5", "loaded 5"), sample("SYSTEMATIC_FIRST", 25))
+        assertEquals(listOf("4", "loaded 4", "8", "loaded 8"), sample("SYSTEMATIC_LAST", 25))
+        assertEquals(listOf("1", "3", "5", "7"), sample("SYSTEMATIC_FIRST", 50).filterNot { it.startsWith("loaded") })
+        assertEquals(listOf("2", "4", "6", "8"), sample("SYSTEMATIC_LAST", 50).filterNot { it.startsWith("loaded") })
+        assertTrue(sample("SYSTEMATIC_FIRST", 0).isEmpty())
+        assertEquals(16, sample("SYSTEMATIC_LAST", 100).size)
     }
 
     @Test

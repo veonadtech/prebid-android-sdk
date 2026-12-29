@@ -123,16 +123,14 @@ class SdkConfigLoader {
         if (!config.has("sampling")) return LogSampling(100.0)
         try {
             val sampling = config.getJSONObject("sampling")
-            if (sampling.getString("mode") != "RANDOM") {
-                throw IllegalArgumentException("Unsupported logging sampling mode")
-            }
+            val mode = LogSamplingMode.valueOf(sampling.getString("mode"))
             val value = sampling.get("percentage")
             if (value !is Number) throw IllegalArgumentException("Invalid logging sampling percentage")
             val percentage = value.toDouble()
             if (!percentage.isFinite() || percentage !in 0.0..100.0) {
                 throw IllegalArgumentException("Invalid logging sampling percentage")
             }
-            return LogSampling(percentage)
+            return LogSampling(percentage, mode)
         } catch (e: Exception) {
             LogUtil.error("SdkConfigLoader", "Invalid logging sampling: ${e.message}")
             return null

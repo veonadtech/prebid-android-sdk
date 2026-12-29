@@ -2,7 +2,7 @@
 
 # 0.6.0
 ## Added
-* Configure the server log endpoint and per-request server log sampling from the remote SDK configuration.
+* Configure the server log endpoint and per-request server log sampling (`RANDOM`, `SYSTEMATIC_FIRST`, `SYSTEMATIC_LAST`) from the remote SDK configuration.
 
 # 0.5.6
 ## Fixed
