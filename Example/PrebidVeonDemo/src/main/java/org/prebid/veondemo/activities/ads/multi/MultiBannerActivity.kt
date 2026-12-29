@@ -20,21 +20,29 @@ class MultiBannerActivity : BaseAdActivity() {
         const val HEIGHT = 50
     }
 
+    private var adLoader: MultiBannerLoaderLegacyGam? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         createAd()
     }
 
+    override fun onDestroy() {
+        adLoader?.destroy()
+        adLoader = null
+        super.onDestroy()
+    }
+
     private fun createAd() {
-        val adLoader = MultiBannerLoaderLegacyGam(
+        adLoader = MultiBannerLoaderLegacyGam(
             context = this,
             adSize = AdSize(WIDTH, HEIGHT),
             configId = CONFIG_ID,
             gamAdUnitId = AD_UNIT_ID
         )
 
-        adLoader.setListener(object : MultiBannerViewListener {
+        adLoader?.setListener(object : MultiBannerViewListener {
             override fun onAdLoaded(adView: View, sdk: SdkType) {
                 adWrapperView.addView(adView)
                 Log.d("onAdLoaded", "Ad loaded from: ${sdk.name}")
@@ -54,7 +62,7 @@ class MultiBannerActivity : BaseAdActivity() {
             override fun onAdOpened(sdk: SdkType) = showToast("Ad opened (${sdk.name})")
         })
 
-        adLoader.loadAd()
+        adLoader?.loadAd()
     }
 
     private fun showToast(message: String) {

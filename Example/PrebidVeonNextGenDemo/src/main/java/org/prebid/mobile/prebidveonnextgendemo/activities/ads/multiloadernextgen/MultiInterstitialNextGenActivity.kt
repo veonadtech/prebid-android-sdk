@@ -72,8 +72,8 @@ class MultiInterstitialNextGenActivity : BaseAdActivity() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
         loader?.destroy()
+        super.onDestroy()
     }
 
 }

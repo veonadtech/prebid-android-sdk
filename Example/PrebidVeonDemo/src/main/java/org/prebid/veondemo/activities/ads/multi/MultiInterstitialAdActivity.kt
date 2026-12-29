@@ -12,8 +12,10 @@ class MultiInterstitialAdActivity : BaseAdActivity() {
 
     companion object {
         const val CONFIG_ID = "prebid-demo-banner-320-50"
-        const val AD_UNIT_ID = "/21808260008/prebid_demo_app_original_api_banner_300x250_order"
+        const val AD_UNIT_ID = "/21775744923/example/interstitial"
     }
+
+    private var interstitialLoader: MultiInterstitialAdLoaderLegacyGam? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,18 +23,24 @@ class MultiInterstitialAdActivity : BaseAdActivity() {
         onCreateInterstitial()
     }
 
+    override fun onDestroy() {
+        interstitialLoader?.destroy()
+        interstitialLoader = null
+        super.onDestroy()
+    }
+
     private fun onCreateInterstitial() {
-        val interstitialLoader = MultiInterstitialAdLoaderLegacyGam(
+        interstitialLoader = MultiInterstitialAdLoaderLegacyGam(
             context = this,
             configId = CONFIG_ID,
             gamAdUnitId = AD_UNIT_ID
         )
 
-        interstitialLoader.setListener(object : MultiInterstitialAdListener {
+        interstitialLoader?.setListener(object : MultiInterstitialAdListener {
             override fun onAdLoaded(sdk: SdkType) {
                 Log.d("Interstitial", "Ad loaded from: ${sdk.name}")
                 showToast("Interstitial loaded from: ${sdk.name}")
-                interstitialLoader.showAd()
+                interstitialLoader?.showAd()
             }
 
             override fun onAdFailed(error: String?, sdk: SdkType?) {
@@ -47,7 +55,7 @@ class MultiInterstitialAdActivity : BaseAdActivity() {
             override fun onAdClosed(sdk: SdkType) = showToast("Interstitial closed (${sdk.name})")
         })
 
-        interstitialLoader.loadAd()
+        interstitialLoader?.loadAd()
     }
 
     private fun showToast(message: String) {
